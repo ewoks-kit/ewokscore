@@ -23,7 +23,7 @@ dependencies = [
     "pyyaml >=5.1",
     "h5py >=2.8",
     "packaging",
-    "ewoksutils >=2.0.0rc2",
+    "ewoksutils >=2.0.0rc3",
     "importlib_metadata;python_version < '3.9'",
     "pydantic >= 2",
     "typing_extensions;python_version < '3.11'",

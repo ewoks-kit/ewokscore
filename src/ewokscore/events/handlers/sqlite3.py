@@ -12,6 +12,7 @@ class Sqlite3EwoksEventHandler(EwoksEventHandlerMixIn, Sqlite3Handler):
         timeout: float = 10,
         disconnect_on_error: bool = False,
         retry_period: Optional[float] = None,
+        wal: bool = False,
     ):
         """
         :param uri: for example "file:/path/to/ewoks_events.db" or
@@ -23,6 +24,11 @@ class Sqlite3EwoksEventHandler(EwoksEventHandlerMixIn, Sqlite3Handler):
         :param retry_period: when `None` (default), `timeout` is used as sqlite3's
                         native busy timeout. When set, retrying is done at the
                         python level instead.
+        :param wal: when `False` (default), commits do not sync to disk. An OS crash
+                    or power loss can corrupt the database. When `True`, use
+                    write-ahead logging, which does not work on network file systems.
+                    The database file keeps write-ahead logging after it is enabled,
+                    also for handlers with `wal=False`.
         """
         super().__init__(
             uri=uri,
@@ -31,4 +37,5 @@ class Sqlite3EwoksEventHandler(EwoksEventHandlerMixIn, Sqlite3Handler):
             timeout=timeout,
             disconnect_on_error=disconnect_on_error,
             retry_period=retry_period,
+            wal=wal,
         )
