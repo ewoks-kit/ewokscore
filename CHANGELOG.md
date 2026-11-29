@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Sqlite3EwoksEventHandler`: add `wal` argument.
+
 ## [5.1.0rc9] - 2026-11-22
 
 ### Added
