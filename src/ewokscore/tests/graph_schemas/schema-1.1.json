@@ -1,0 +1,16 @@
+{
+  "$defs": {
+    "EwoksGraphAttributes": {
+      "properties": {
+        "requirements": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "description": "Written by hand: schema 1.1 has no model. Only the requirements are described."
+}

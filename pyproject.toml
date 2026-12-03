@@ -43,6 +43,8 @@ notebooks = ["papermill"]
 test = [
     "ewokscore[notebooks]",
     "pytest >=7",
+    "hypothesis",
+    "hypothesis-jsonschema",
     "matplotlib >=3",
     "ipykernel",
 ]
