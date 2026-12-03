@@ -11,6 +11,7 @@ from typing import Sequence
 from typing import Union
 
 from packaging.requirements import Requirement
+from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_serializer
 
@@ -24,6 +25,9 @@ logger = logging.getLogger(__name__)
 
 
 class BaseManagerInfo(models.BaseModel):
+    # Keep the fields that a newer ewokscore adds
+    model_config = ConfigDict(extra="allow")
+
     name: str = Field(
         description="Package manager that generated the requirements.",
         examples=["pip-venv", "uv", "poetry", "conda", "pixi"],
@@ -54,6 +58,9 @@ class BaseManagerInfo(models.BaseModel):
 
 
 class BaseRequirements(models.BaseModel):
+    # Keep the fields that a newer ewokscore adds
+    model_config = ConfigDict(extra="allow")
+
     bootstrap: Optional[models.BootstrapInfo] = Field(
         default=None,
         description=(

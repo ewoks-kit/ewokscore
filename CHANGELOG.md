@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Workflow requirements of an unknown package manager are accepted: their python distributions are installed.
+
 ## [5.1.0rc9] - 2026-11-22
 
 ### Added

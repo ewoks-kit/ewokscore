@@ -205,7 +205,8 @@ def test_requirements(requirements):
 
 
 def test_requirements_unknown_package_manager():
-    with pytest.raises(pydantic.ValidationError):
-        EwoksGraph(
-            graph={"id": "test", "requirements": manager_requirements("unknown")}
-        )
+    requirements = manager_requirements("unknown")
+    requirements["unknown"] = "value"
+    requirements["manager"]["unknown"] = "value"
+    graph = EwoksGraph(graph={"id": "test", "requirements": requirements})
+    assert graph.graph.requirements.model_dump(exclude_none=True) == requirements
