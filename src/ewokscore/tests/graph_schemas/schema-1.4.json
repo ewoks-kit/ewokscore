@@ -1,0 +1,1652 @@
+{
+  "$defs": {
+    "ArchiveInfo": {
+      "properties": {
+        "hashes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Hashes of the archive, by algorithm name.",
+          "examples": [
+            {
+              "sha256": "5f8e9c1a"
+            }
+          ],
+          "title": "Hashes",
+          "type": "object"
+        },
+        "url": {
+          "description": "Archive from which the distribution was installed.",
+          "examples": [
+            "https://host/ewokscore-5.1.0-py3-none-any.whl"
+          ],
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "hashes"
+      ],
+      "title": "ArchiveInfo",
+      "type": "object"
+    },
+    "BaseManagerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content of the files the package manager needs to reproduce the environment: 'requirements.txt' for pip-venv, 'pyproject.toml' and 'uv.lock' for uv, 'pyproject.toml' and 'poetry.lock' for poetry, 'environment.yml' for conda, 'pixi.toml' and 'pixi.lock' for pixi. Empty when the package manager could not generate them.",
+          "examples": [
+            {
+              "requirements.txt": "ewokscore==5.1.0\nnetworkx==3.4.2\n"
+            }
+          ],
+          "title": "Files",
+          "type": "object"
+        },
+        "name": {
+          "description": "Package manager that generated the requirements.",
+          "examples": [
+            "pip-venv",
+            "uv",
+            "poetry",
+            "conda",
+            "pixi"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version of the package manager.",
+          "examples": [
+            "25.0.1"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "BaseManagerInfo",
+      "type": "object"
+    },
+    "BaseRequirements": {
+      "additionalProperties": true,
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BootstrapInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What installs the requirements. Not set when the workflow does not say."
+        },
+        "distributions": {
+          "description": "Installed python distributions. Any package manager can reproduce the environment from this list, also one that does not understand the files of the package manager that generated the requirements.",
+          "examples": [
+            [
+              {
+                "name": "networkx",
+                "version": "3.4.2"
+              }
+            ]
+          ],
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "title": "Distributions",
+          "type": "array"
+        },
+        "manager": {
+          "$ref": "#/$defs/BaseManagerInfo",
+          "description": "Package manager that generated the requirements."
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo",
+          "description": "Python interpreter for which the requirements were generated."
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo",
+          "description": "Operating system on which the requirements were generated."
+        }
+      },
+      "required": [
+        "system",
+        "python",
+        "distributions",
+        "manager"
+      ],
+      "title": "BaseRequirements",
+      "type": "object"
+    },
+    "BootstrapInfo": {
+      "properties": {
+        "distributions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Version of each distribution needed to load the workflow and install its requirements.",
+          "examples": [
+            {
+              "ewoks": "7.0.0",
+              "ewoksorange": "6.0.0"
+            }
+          ],
+          "title": "Distributions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "distributions"
+      ],
+      "title": "BootstrapInfo",
+      "type": "object"
+    },
+    "CondaManagerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content of the files the package manager needs to reproduce the environment: 'requirements.txt' for pip-venv, 'pyproject.toml' and 'uv.lock' for uv, 'pyproject.toml' and 'poetry.lock' for poetry, 'environment.yml' for conda, 'pixi.toml' and 'pixi.lock' for pixi. Empty when the package manager could not generate them.",
+          "examples": [
+            {
+              "requirements.txt": "ewokscore==5.1.0\nnetworkx==3.4.2\n"
+            }
+          ],
+          "title": "Files",
+          "type": "object"
+        },
+        "name": {
+          "const": "conda",
+          "default": "conda",
+          "description": "Environments described and created by `conda`.",
+          "examples": [
+            "conda"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version of the package manager.",
+          "examples": [
+            "25.0.1"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "CondaManagerInfo",
+      "type": "object"
+    },
+    "CondaRequirements": {
+      "additionalProperties": true,
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BootstrapInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What installs the requirements. Not set when the workflow does not say."
+        },
+        "distributions": {
+          "description": "Installed python distributions. Any package manager can reproduce the environment from this list, also one that does not understand the files of the package manager that generated the requirements.",
+          "examples": [
+            [
+              {
+                "name": "networkx",
+                "version": "3.4.2"
+              }
+            ]
+          ],
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "title": "Distributions",
+          "type": "array"
+        },
+        "manager": {
+          "$ref": "#/$defs/CondaManagerInfo"
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo",
+          "description": "Python interpreter for which the requirements were generated."
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo",
+          "description": "Operating system on which the requirements were generated."
+        }
+      },
+      "required": [
+        "system",
+        "python",
+        "distributions",
+        "manager"
+      ],
+      "title": "CondaRequirements",
+      "type": "object"
+    },
+    "Distribution": {
+      "properties": {
+        "archive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArchiveInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the distribution was installed from an archive."
+        },
+        "git": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GitInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the distribution was installed from a git repository."
+        },
+        "installer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Tool that installed the distribution.",
+          "examples": [
+            "pip",
+            "uv",
+            "conda"
+          ],
+          "title": "Installer"
+        },
+        "name": {
+          "description": "Distribution name.",
+          "examples": [
+            "ewokscore"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Distribution version, empty when unknown.",
+          "examples": [
+            "5.1.0"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Distribution",
+      "type": "object"
+    },
+    "EwoksCondition": {
+      "properties": {
+        "source_output": {
+          "title": "Source Output"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "source_output",
+        "value"
+      ],
+      "title": "EwoksCondition",
+      "type": "object"
+    },
+    "EwoksDataMapping": {
+      "properties": {
+        "source_output": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Output"
+        },
+        "target_input": {
+          "title": "Target Input"
+        }
+      },
+      "required": [
+        "target_input"
+      ],
+      "title": "EwoksDataMapping",
+      "type": "object"
+    },
+    "EwoksGraphAttributes": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "input_nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksNodeAlias"
+          },
+          "title": "Input Nodes",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "output_nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksNodeAlias"
+          },
+          "title": "Output Nodes",
+          "type": "array"
+        },
+        "requirements": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PipVenvRequirements"
+            },
+            {
+              "$ref": "#/$defs/UvRequirements"
+            },
+            {
+              "$ref": "#/$defs/PoetryRequirements"
+            },
+            {
+              "$ref": "#/$defs/CondaRequirements"
+            },
+            {
+              "$ref": "#/$defs/PixiRequirements"
+            },
+            {
+              "$ref": "#/$defs/BaseRequirements"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "default": [],
+          "title": "Requirements"
+        },
+        "schema_version": {
+          "default": "1.4",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "workflow_input_schema": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksParameterSchema"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "workflow_output_schema": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksParameterSchema"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "EwoksGraphAttributes",
+      "type": "object"
+    },
+    "EwoksInput": {
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Name"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "EwoksInput",
+      "type": "object"
+    },
+    "EwoksLink": {
+      "properties": {
+        "cache_if_optional": {
+          "default": false,
+          "title": "Cache If Optional",
+          "type": "boolean"
+        },
+        "conditions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksCondition"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "data_mapping": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksDataMapping"
+          },
+          "title": "Data Mapping",
+          "type": "array"
+        },
+        "map_all_data": {
+          "default": false,
+          "title": "Map All Data",
+          "type": "boolean"
+        },
+        "on_error": {
+          "default": false,
+          "title": "On Error",
+          "type": "boolean"
+        },
+        "required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Required"
+        },
+        "source": {
+          "title": "Source"
+        },
+        "sub_source": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Source"
+        },
+        "sub_target": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Target"
+        },
+        "sub_target_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksNodeAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target": {
+          "title": "Target"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "EwoksLink",
+      "type": "object"
+    },
+    "EwoksLinkAttributes": {
+      "properties": {
+        "cache_if_optional": {
+          "default": false,
+          "title": "Cache If Optional",
+          "type": "boolean"
+        },
+        "conditions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksCondition"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "data_mapping": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksDataMapping"
+          },
+          "title": "Data Mapping",
+          "type": "array"
+        },
+        "map_all_data": {
+          "default": false,
+          "title": "Map All Data",
+          "type": "boolean"
+        },
+        "on_error": {
+          "default": false,
+          "title": "On Error",
+          "type": "boolean"
+        },
+        "required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Required"
+        }
+      },
+      "title": "EwoksLinkAttributes",
+      "type": "object"
+    },
+    "EwoksNodeAlias": {
+      "properties": {
+        "conditions_else_value": {
+          "default": false,
+          "title": "Conditions Else Value",
+          "type": "boolean"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id"
+        },
+        "link_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "node": {
+          "title": "Node"
+        },
+        "sub_node": {
+          "anyOf": [
+            {},
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Node"
+        }
+      },
+      "required": [
+        "id",
+        "node"
+      ],
+      "title": "EwoksNodeAlias",
+      "type": "object"
+    },
+    "EwoksNodeAttributes": {
+      "properties": {
+        "conditions_else_value": {
+          "default": false,
+          "title": "Conditions Else Value",
+          "type": "boolean"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        }
+      },
+      "title": "EwoksNodeAttributes",
+      "type": "object"
+    },
+    "EwoksParameterSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "$schema": {
+          "const": "https://json-schema.org/draft/2020-12/schema",
+          "default": "https://json-schema.org/draft/2020-12/schema",
+          "title": "$Schema",
+          "type": "string"
+        },
+        "additionalProperties": {
+          "const": false,
+          "default": false,
+          "title": "Additionalproperties",
+          "type": "boolean"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/_Property"
+          },
+          "title": "Properties",
+          "type": "object"
+        },
+        "required": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required",
+          "type": "array"
+        },
+        "type": {
+          "const": "object",
+          "default": "object",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "properties"
+      ],
+      "title": "EwoksParameterSchema",
+      "type": "object"
+    },
+    "EwoksTaskNode": {
+      "properties": {
+        "conditions_else_value": {
+          "default": false,
+          "title": "Conditions Else Value",
+          "type": "boolean"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "task_identifier": {
+          "title": "Task Identifier",
+          "type": "string"
+        },
+        "task_type": {
+          "enum": [
+            "class",
+            "method",
+            "graph",
+            "ppfmethod",
+            "script",
+            "notebook"
+          ],
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "task_type",
+        "task_identifier"
+      ],
+      "title": "EwoksTaskNode",
+      "type": "object"
+    },
+    "GeneratedNode": {
+      "properties": {
+        "conditions_else_value": {
+          "default": false,
+          "title": "Conditions Else Value",
+          "type": "boolean"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "task_generator": {
+          "title": "Task Generator",
+          "type": "string"
+        },
+        "task_type": {
+          "const": "generated",
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "task_type",
+        "task_generator"
+      ],
+      "title": "GeneratedNode",
+      "type": "object"
+    },
+    "GitInfo": {
+      "properties": {
+        "commit": {
+          "description": "Commit from which the distribution was installed.",
+          "examples": [
+            "249ea97730a0134de4ecd1b7f136cc48bc0ec2de"
+          ],
+          "title": "Commit",
+          "type": "string"
+        },
+        "remote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Repository from which the distribution was installed. Without a repository the distribution cannot be installed elsewhere.",
+          "examples": [
+            "https://github.com/ewoks-kit/ewokscore.git"
+          ],
+          "title": "Remote"
+        },
+        "uncommitted_changes": {
+          "default": false,
+          "description": "The repository had uncommitted changes, so the commit does not describe the installed distribution completely.",
+          "examples": [
+            false
+          ],
+          "title": "Uncommitted Changes",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "commit"
+      ],
+      "title": "GitInfo",
+      "type": "object"
+    },
+    "PipVenvManagerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content of the files the package manager needs to reproduce the environment: 'requirements.txt' for pip-venv, 'pyproject.toml' and 'uv.lock' for uv, 'pyproject.toml' and 'poetry.lock' for poetry, 'environment.yml' for conda, 'pixi.toml' and 'pixi.lock' for pixi. Empty when the package manager could not generate them.",
+          "examples": [
+            {
+              "requirements.txt": "ewokscore==5.1.0\nnetworkx==3.4.2\n"
+            }
+          ],
+          "title": "Files",
+          "type": "object"
+        },
+        "name": {
+          "const": "pip-venv",
+          "default": "pip-venv",
+          "description": "Environments created with `venv`, requirements installed with `pip`.",
+          "examples": [
+            "pip-venv"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version of the package manager.",
+          "examples": [
+            "25.0.1"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "PipVenvManagerInfo",
+      "type": "object"
+    },
+    "PipVenvRequirements": {
+      "additionalProperties": true,
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BootstrapInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What installs the requirements. Not set when the workflow does not say."
+        },
+        "distributions": {
+          "description": "Installed python distributions. Any package manager can reproduce the environment from this list, also one that does not understand the files of the package manager that generated the requirements.",
+          "examples": [
+            [
+              {
+                "name": "networkx",
+                "version": "3.4.2"
+              }
+            ]
+          ],
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "title": "Distributions",
+          "type": "array"
+        },
+        "manager": {
+          "$ref": "#/$defs/PipVenvManagerInfo"
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo",
+          "description": "Python interpreter for which the requirements were generated."
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo",
+          "description": "Operating system on which the requirements were generated."
+        }
+      },
+      "required": [
+        "system",
+        "python",
+        "distributions",
+        "manager"
+      ],
+      "title": "PipVenvRequirements",
+      "type": "object"
+    },
+    "PixiManagerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content of the files the package manager needs to reproduce the environment: 'requirements.txt' for pip-venv, 'pyproject.toml' and 'uv.lock' for uv, 'pyproject.toml' and 'poetry.lock' for poetry, 'environment.yml' for conda, 'pixi.toml' and 'pixi.lock' for pixi. Empty when the package manager could not generate them.",
+          "examples": [
+            {
+              "requirements.txt": "ewokscore==5.1.0\nnetworkx==3.4.2\n"
+            }
+          ],
+          "title": "Files",
+          "type": "object"
+        },
+        "name": {
+          "const": "pixi",
+          "default": "pixi",
+          "description": "Environments described and created by a `pixi` workspace.",
+          "examples": [
+            "pixi"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "pixi_environment_name": {
+          "default": "default",
+          "description": "Name of the environment of the pixi workspace in which the requirements were generated.",
+          "examples": [
+            "default"
+          ],
+          "title": "Pixi Environment Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version of the package manager.",
+          "examples": [
+            "25.0.1"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "PixiManagerInfo",
+      "type": "object"
+    },
+    "PixiRequirements": {
+      "additionalProperties": true,
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BootstrapInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What installs the requirements. Not set when the workflow does not say."
+        },
+        "distributions": {
+          "description": "Installed python distributions. Any package manager can reproduce the environment from this list, also one that does not understand the files of the package manager that generated the requirements.",
+          "examples": [
+            [
+              {
+                "name": "networkx",
+                "version": "3.4.2"
+              }
+            ]
+          ],
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "title": "Distributions",
+          "type": "array"
+        },
+        "manager": {
+          "$ref": "#/$defs/PixiManagerInfo"
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo",
+          "description": "Python interpreter for which the requirements were generated."
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo",
+          "description": "Operating system on which the requirements were generated."
+        }
+      },
+      "required": [
+        "system",
+        "python",
+        "distributions",
+        "manager"
+      ],
+      "title": "PixiRequirements",
+      "type": "object"
+    },
+    "PoetryManagerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content of the files the package manager needs to reproduce the environment: 'requirements.txt' for pip-venv, 'pyproject.toml' and 'uv.lock' for uv, 'pyproject.toml' and 'poetry.lock' for poetry, 'environment.yml' for conda, 'pixi.toml' and 'pixi.lock' for pixi. Empty when the package manager could not generate them.",
+          "examples": [
+            {
+              "requirements.txt": "ewokscore==5.1.0\nnetworkx==3.4.2\n"
+            }
+          ],
+          "title": "Files",
+          "type": "object"
+        },
+        "name": {
+          "const": "poetry",
+          "default": "poetry",
+          "description": "Environments described and created by a `poetry` project.",
+          "examples": [
+            "poetry"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version of the package manager.",
+          "examples": [
+            "25.0.1"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "PoetryManagerInfo",
+      "type": "object"
+    },
+    "PoetryRequirements": {
+      "additionalProperties": true,
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BootstrapInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What installs the requirements. Not set when the workflow does not say."
+        },
+        "distributions": {
+          "description": "Installed python distributions. Any package manager can reproduce the environment from this list, also one that does not understand the files of the package manager that generated the requirements.",
+          "examples": [
+            [
+              {
+                "name": "networkx",
+                "version": "3.4.2"
+              }
+            ]
+          ],
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "title": "Distributions",
+          "type": "array"
+        },
+        "manager": {
+          "$ref": "#/$defs/PoetryManagerInfo"
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo",
+          "description": "Python interpreter for which the requirements were generated."
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo",
+          "description": "Operating system on which the requirements were generated."
+        }
+      },
+      "required": [
+        "system",
+        "python",
+        "distributions",
+        "manager"
+      ],
+      "title": "PoetryRequirements",
+      "type": "object"
+    },
+    "PpfPortNode": {
+      "properties": {
+        "conditions_else_value": {
+          "default": false,
+          "title": "Conditions Else Value",
+          "type": "boolean"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "task_type": {
+          "const": "ppfport",
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "task_type"
+      ],
+      "title": "PpfPortNode",
+      "type": "object"
+    },
+    "PythonInfo": {
+      "properties": {
+        "build": {
+          "description": "Build number and date of the python interpreter.",
+          "examples": [
+            "main, Jun 11 2025 10:57:12"
+          ],
+          "title": "Build",
+          "type": "string"
+        },
+        "compiler": {
+          "description": "Compiler used to build python.",
+          "examples": [
+            "GCC 11.4.0"
+          ],
+          "title": "Compiler",
+          "type": "string"
+        },
+        "implementation": {
+          "description": "Python implementation.",
+          "examples": [
+            "CPython"
+          ],
+          "title": "Implementation",
+          "type": "string"
+        },
+        "version": {
+          "description": "Python version.",
+          "examples": [
+            "3.12.11"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "implementation",
+        "compiler",
+        "build"
+      ],
+      "title": "PythonInfo",
+      "type": "object"
+    },
+    "SystemInfo": {
+      "properties": {
+        "machine": {
+          "description": "Machine type.",
+          "examples": [
+            "x86_64"
+          ],
+          "title": "Machine",
+          "type": "string"
+        },
+        "processor": {
+          "description": "Processor name.",
+          "examples": [
+            "x86_64"
+          ],
+          "title": "Processor",
+          "type": "string"
+        },
+        "release": {
+          "description": "Operating system release.",
+          "examples": [
+            "5.15.0-139-generic"
+          ],
+          "title": "Release",
+          "type": "string"
+        },
+        "system": {
+          "description": "Operating system name.",
+          "examples": [
+            "Linux"
+          ],
+          "title": "System",
+          "type": "string"
+        },
+        "version": {
+          "description": "Operating system version.",
+          "examples": [
+            "#149-Ubuntu SMP Fri Apr 11 19:19:52 UTC 2025"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "release",
+        "version",
+        "machine",
+        "processor"
+      ],
+      "title": "SystemInfo",
+      "type": "object"
+    },
+    "UvManagerInfo": {
+      "additionalProperties": true,
+      "properties": {
+        "files": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content of the files the package manager needs to reproduce the environment: 'requirements.txt' for pip-venv, 'pyproject.toml' and 'uv.lock' for uv, 'pyproject.toml' and 'poetry.lock' for poetry, 'environment.yml' for conda, 'pixi.toml' and 'pixi.lock' for pixi. Empty when the package manager could not generate them.",
+          "examples": [
+            {
+              "requirements.txt": "ewokscore==5.1.0\nnetworkx==3.4.2\n"
+            }
+          ],
+          "title": "Files",
+          "type": "object"
+        },
+        "name": {
+          "const": "uv",
+          "default": "uv",
+          "description": "Environments described and created by a `uv` project.",
+          "examples": [
+            "uv"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "description": "Version of the package manager.",
+          "examples": [
+            "25.0.1"
+          ],
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "UvManagerInfo",
+      "type": "object"
+    },
+    "UvRequirements": {
+      "additionalProperties": true,
+      "properties": {
+        "bootstrap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BootstrapInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What installs the requirements. Not set when the workflow does not say."
+        },
+        "distributions": {
+          "description": "Installed python distributions. Any package manager can reproduce the environment from this list, also one that does not understand the files of the package manager that generated the requirements.",
+          "examples": [
+            [
+              {
+                "name": "networkx",
+                "version": "3.4.2"
+              }
+            ]
+          ],
+          "items": {
+            "$ref": "#/$defs/Distribution"
+          },
+          "title": "Distributions",
+          "type": "array"
+        },
+        "manager": {
+          "$ref": "#/$defs/UvManagerInfo"
+        },
+        "python": {
+          "$ref": "#/$defs/PythonInfo",
+          "description": "Python interpreter for which the requirements were generated."
+        },
+        "system": {
+          "$ref": "#/$defs/SystemInfo",
+          "description": "Operating system on which the requirements were generated."
+        }
+      },
+      "required": [
+        "system",
+        "python",
+        "distributions",
+        "manager"
+      ],
+      "title": "UvRequirements",
+      "type": "object"
+    },
+    "_Property": {
+      "additionalProperties": true,
+      "properties": {
+        "x_ewoks_targets": {
+          "items": {
+            "$ref": "#/$defs/_Target"
+          },
+          "title": "X Ewoks Targets",
+          "type": "array"
+        }
+      },
+      "title": "_Property",
+      "type": "object"
+    },
+    "_Target": {
+      "properties": {
+        "all": {
+          "default": false,
+          "title": "All",
+          "type": "boolean"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "task_identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Task Identifier"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "_Target",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "graph": {
+      "$ref": "#/$defs/EwoksGraphAttributes"
+    },
+    "links": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EwoksLink"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "nodes": {
+      "default": [],
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "class": "#/$defs/EwoksTaskNode",
+            "generated": "#/$defs/GeneratedNode",
+            "graph": "#/$defs/EwoksTaskNode",
+            "method": "#/$defs/EwoksTaskNode",
+            "notebook": "#/$defs/EwoksTaskNode",
+            "ppfmethod": "#/$defs/EwoksTaskNode",
+            "ppfport": "#/$defs/PpfPortNode",
+            "script": "#/$defs/EwoksTaskNode"
+          },
+          "propertyName": "task_type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/EwoksTaskNode"
+          },
+          {
+            "$ref": "#/$defs/GeneratedNode"
+          },
+          {
+            "$ref": "#/$defs/PpfPortNode"
+          }
+        ]
+      },
+      "title": "Nodes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "graph"
+  ],
+  "title": "EwoksGraph",
+  "type": "object"
+}
