@@ -63,7 +63,7 @@ For other changes, for example a change of a description, do step 1 only.
 3. In ewoks, run the `Save workflows <https://github.com/ewoks-kit/ewoks/actions/workflows/save-workflows.yml>`_ GitHub workflow on the ``main`` branch.
    For ewokscore, type the version that you released in step 2.
    For ewoks and ewoksorange, type versions on PyPI that accept this ewokscore version.
-   The ewoks version must have the module ``ewoks.tests.requirements.saved_workflows``.
+   The ewoks version must be 7.0.0 or later.
    The GitHub workflow saves the Ewoks workflow as JSON, YAML and OWS files for each package manager: ``pip-venv``, ``uv``, ``poetry``, ``conda`` and ``pixi``.
 
 4. Download the ``saved-workflows`` artifact of the workflow run.
