@@ -29,14 +29,14 @@ def testkernel():
 def use_test_schema_versions(monkeypatch):
     from ..graph import schema
 
-    def no_update(graph):
+    def no_update(workflow):
         pass
 
-    def backward_update(graph):
-        graph.graph["schema_version"] = "0.1"
+    def backward_update(workflow):
+        workflow["graph"]["schema_version"] = "0.1"
 
-    def update_from_v0_2_to_1_0(graph):
-        graph.graph["schema_version"] = "1.0"
+    def update_from_v0_2_to_1_0(workflow):
+        workflow["graph"]["schema_version"] = "1.0"
 
     def get_test_versions():
         return {

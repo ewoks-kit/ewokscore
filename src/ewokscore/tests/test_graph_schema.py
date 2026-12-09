@@ -5,6 +5,7 @@ import pytest
 from ..graph import load_graph
 from ..graph.schema import LATEST_VERSION
 from ..graph.schema import get_versions
+from ..graph.schema.model import EwoksGraph
 
 LATEST_VERSION = str(LATEST_VERSION)
 
@@ -28,6 +29,15 @@ def test_graph_version(caplog):
 
 def test_correct_update_method(use_test_schema_versions):
     assert_load({"graph": {"id": "test", "schema_version": "0.2"}})
+
+
+def test_model_update(use_test_schema_versions):
+    workflow = {"graph": {"id": "test", "schema_version": "0.2"}}
+
+    model = EwoksGraph.model_validate(workflow)
+
+    assert model.graph.schema_version == LATEST_VERSION
+    assert workflow == {"graph": {"id": "test", "schema_version": "0.2"}}
 
 
 def test_error_on_improper_update_methods(use_test_schema_versions):

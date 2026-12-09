@@ -1,3 +1,4 @@
+import copy
 import logging
 from typing import Dict
 from typing import Union
@@ -7,11 +8,10 @@ from packaging.version import Version
 from packaging.version import parse as parse_version
 
 from .metadata import SchemaMetadata
-from .update import from_v1_0_to_v1_1
-from .update import from_v1_1_to_v1_2
-from .update import from_v1_2_to_v1_3
-from .update import from_v1_3_to_v1_4
-from .update import v0_update
+from .models import v1_1
+from .models import v1_2
+from .models import v1_3
+from .models import v1_4
 
 _VERSIONS = None
 
@@ -22,11 +22,11 @@ def get_versions() -> Dict[Version, SchemaMetadata]:
         return _VERSIONS
 
     _VERSIONS = {
-        parse_version("0.0"): SchemaMetadata(("0.0", "0.0.1"), v0_update),
-        parse_version("1.0"): SchemaMetadata(("0.1.0-rc", None), from_v1_0_to_v1_1),
-        parse_version("1.1"): SchemaMetadata(("0.1.0-rc", None), from_v1_1_to_v1_2),
-        parse_version("1.2"): SchemaMetadata(("0.1.0-rc", None), from_v1_2_to_v1_3),
-        parse_version("1.3"): SchemaMetadata(("0.1.0-rc", None), from_v1_3_to_v1_4),
+        parse_version("0.0"): SchemaMetadata(("0.0", "0.0.1"), None),
+        parse_version("1.0"): SchemaMetadata(("0.1.0-rc", None), v1_1.from_previous),
+        parse_version("1.1"): SchemaMetadata(("0.1.0-rc", None), v1_2.from_previous),
+        parse_version("1.2"): SchemaMetadata(("0.1.0-rc", None), v1_3.from_previous),
+        parse_version("1.3"): SchemaMetadata(("0.1.0-rc", None), v1_4.from_previous),
         parse_version("1.4"): SchemaMetadata(("0.1.0-rc", None), None),
     }
     return _VERSIONS
@@ -66,14 +66,26 @@ def normalize_schema_version(graph: Union[dict, networkx.Graph]):
     graph_metadata["schema_version"] = str(pversion)
 
 
-def update_graph_schema(graph: networkx.DiGraph):
+def upgrade_workflow(workflow: dict) -> dict:
+    """Return the workflow (`{"graph": ..., "nodes": [...], "links": [...]}`) in the
+    latest schema version. `workflow` is not modified."""
+    schema_version = workflow["graph"].get("schema_version")
+    if schema_version and parse_version(schema_version) == LATEST_VERSION:
+        return workflow
+    workflow = copy.deepcopy(workflow)
+    normalize_schema_version(workflow)
+    while parse_version(workflow["graph"]["schema_version"]) != LATEST_VERSION:
+        update_workflow_schema(workflow)
+    return workflow
+
+
+def update_workflow_schema(workflow: dict) -> None:
     """
-    Updates the graph description to a higher schema version or raises an
-    exception.
+    Updates the workflow to the next schema version or raises an exception.
     If the schema version is known it will provide library version bounds
     in the exception message.
     """
-    schema_version = parse_version(graph.graph["schema_version"])
+    schema_version = parse_version(workflow["graph"]["schema_version"])
 
     schema_metadata = get_versions().get(schema_version)
     update_method = schema_metadata.update_method if schema_metadata else None
@@ -82,11 +94,11 @@ def update_graph_schema(graph: networkx.DiGraph):
 
     before = schema_version
     try:
-        update_method(graph)
+        update_method(workflow)
     except Exception:
         raise GraphSchemaError(schema_version)
     else:
-        after = parse_version(graph.graph["schema_version"])
+        after = parse_version(workflow["graph"]["schema_version"])
         if before == after:
             raise RuntimeError("graph conversion did not update the schema version")
         if before > after:

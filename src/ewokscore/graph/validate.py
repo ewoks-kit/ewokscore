@@ -5,15 +5,33 @@ from ..inittask import validate_task_executable
 from .analysis import required_predecessors
 from .schema import LATEST_VERSION
 from .schema import normalize_schema_version
-from .schema import update_graph_schema
+from .schema import upgrade_workflow
 
 
 def validate_graph(graph: networkx.DiGraph) -> None:
     normalize_schema_version(graph)
-    while parse_version(graph.graph["schema_version"]) != LATEST_VERSION:
-        update_graph_schema(graph)
+    if parse_version(graph.graph["schema_version"]) != LATEST_VERSION:
+        _upgrade_graph(graph)
     _validate_nodes(graph)
     _validate_links(graph)
+
+
+def _upgrade_graph(graph: networkx.DiGraph) -> None:
+    workflow = {
+        "graph": graph.graph,
+        "nodes": [{**attrs, "id": node_id} for node_id, attrs in graph.nodes.items()],
+        "links": [
+            {**attrs, "source": source, "target": target}
+            for (source, target), attrs in graph.edges.items()
+        ],
+    }
+    workflow = upgrade_workflow(workflow)
+    graph.clear()
+    graph.graph.update(workflow["graph"])
+    graph.add_nodes_from((node.pop("id"), node) for node in workflow["nodes"])
+    graph.add_edges_from(
+        (link.pop("source"), link.pop("target"), link) for link in workflow["links"]
+    )
 
 
 def _validate_nodes(graph: networkx.DiGraph) -> None:
