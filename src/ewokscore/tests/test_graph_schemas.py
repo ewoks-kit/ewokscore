@@ -53,21 +53,17 @@ _OLDER_GRAPH_SCHEMA_FILES = sorted(
 @given(data=strategies.data())
 def test_convert_requirements(filename: Path, data: strategies.DataObject) -> None:
     """Requirements of an older schema version are valid after conversion to the
-    latest schema version."""
+    latest schema version. Schema 1.0 has no requirements."""
     with open(filename, encoding="utf-8") as fh:
         graph_schema = json.load(fh)
-    requirements_schema = {
-        **graph_schema["$defs"]["EwoksGraphAttributes"]["properties"]["requirements"],
-        "$defs": graph_schema["$defs"],
-    }
-    graph = {
-        "graph": {
-            "id": "test",
-            "schema_version": filename.stem.split("-")[1],
-            "requirements": data.draw(from_schema(requirements_schema)),
-        },
-        "nodes": [],
-        "links": [],
-    }
+    properties = graph_schema["$defs"]["EwoksGraphAttributes"]["properties"]
+    graph_attributes = {"id": "test", "schema_version": filename.stem.split("-")[1]}
+    if "requirements" in properties:
+        requirements_schema = {
+            **properties["requirements"],
+            "$defs": graph_schema["$defs"],
+        }
+        graph_attributes["requirements"] = data.draw(from_schema(requirements_schema))
+    graph = {"graph": graph_attributes, "nodes": [], "links": []}
 
     EwoksGraph(**load_graph(graph).dump())

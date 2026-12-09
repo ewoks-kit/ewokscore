@@ -3,8 +3,9 @@ version. When a final ewokscore release has a schema version, change its file on
 if the same workflows stay valid. For example, you can change a description (see
 doc/howtoguides/change_schema.rst).
 
-File name: `schema-<schema version>.json`. Schema 1.1 has no model: its file is the
-file of schema 1.2 without the fields that schema 1.2 added.
+File name: `schema-<schema version>.json`. Schemas 1.0 and 1.1 have no model: their
+file is the file of the next schema version without the fields that the next schema
+version added.
 
 Save the JSON schema of the latest schema version:
 
