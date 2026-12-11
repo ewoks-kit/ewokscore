@@ -216,10 +216,10 @@ def merge_graphs(
         g = load_graph(
             g, representation=representation, root_dir=root_dir, root_module=root_module
         )
-        gname = repr(g)
+        graph_id = g.graph_id
         g = g.graph
         if rename:
-            mapping = {s: (gname, s) for s in g.nodes}
+            mapping = {s: (graph_id, s) for s in g.nodes}
             g = networkx.relabel_nodes(g, mapping, copy=True)
         lst.append(g)
     ret = load_graph(
