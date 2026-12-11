@@ -9,7 +9,6 @@ from typing import Optional
 from typing import Tuple
 from typing import Union
 
-from ._utils import poetry_project
 from ._utils import process
 
 logger = logging.getLogger(__name__)
@@ -17,19 +16,13 @@ logger = logging.getLogger(__name__)
 EWOKS_ENVIRONMENTS_ROOT = Path("~", ".ewoks", "envs")
 """Default root directory of named environments."""
 
-ENVIRONMENT_SUBDIRS: Tuple[str, ...] = (
-    "",  # environment prefix, for example created by `python -m venv`
-    ".venv",  # uv and poetry project
-)
-
 
 @dataclass(frozen=True)
 class Environment:
     """Python environment a package manager creates, installs into and runs.
 
     It has a location and a prefix. The prefix is the location or a directory
-    inside it, except for poetry: poetry can keep the prefix of a project outside
-    the project, in `virtualenvs.path`.
+    inside it. A package manager can also keep the prefix outside the location.
     """
 
     location: Path
@@ -51,66 +44,23 @@ class Environment:
         prefix = location / subdir if subdir else location
         return cls(location=location, python=python_executable(prefix))
 
-    @classmethod
-    def from_location(cls, location: Union[str, Path]) -> "Environment":
-        """Environment at this location. The prefix is the first one found:
-
-        - the location itself;
-        - the `.venv` directory of the location;
-        - the only environment of a pixi workspace, or its default environment when
-          it has several;
-        - the environment that poetry created for the project, which can be outside
-          the location (`virtualenvs.path`).
-
-        :raises ValueError: no python interpreter found or several pixi environments
-                            without a default one
-        """
-        for subdir in ENVIRONMENT_SUBDIRS:
-            environment = cls.at_location(location, subdir)
-            if environment.python.is_file():
-                return environment
-
-        environments = _pixi_environments(location)
-        if len(environments) == 1:
-            return list(environments.values())[0]
-        if environments:
-            env_message = (
-                f"Several pixi environments found in '{location}': "
-                f"{', '.join(environments)}"
-            )
-            # Example of a path to pass, other than the default environment
-            named_env_paths = [
-                environment.prefix
-                for name, environment in environments.items()
-                if name != "default"
-            ]
-            example = f"for example '--env {named_env_paths[0]}'"
-            if "default" in environments:
-                logger.warning(
-                    f"{env_message}\nUsing the default environment. To use another "
-                    f"one, rerun with its path in --env, {example}"
-                )
-                return environments["default"]
-            raise ValueError(
-                f"{env_message}\nRerun with the path of one of them in --env, {example}"
-            )
-
-        python = poetry_project.project_python(location)
-        if python is not None:
-            return cls(location=Path(os.path.abspath(location)), python=python)
-
-        raise ValueError(f"No python environment found in '{location}'")
-
     @property
     def prefix(self) -> Path:
         """Directory of the python interpreter and the installed distributions: the
-        location, a directory inside it (for example `.venv`) or, for poetry, a
-        directory outside it.
+        location, a directory inside it (for example `.venv`) or a directory outside
+        it.
         """
         directory = self.python.parent
         if directory.name in ("bin", "Scripts"):
             return directory.parent
         return directory
+
+    @property
+    def directories(self) -> Tuple[Path, ...]:
+        """The location, and the prefix when it is outside the location."""
+        if self.location in (self.prefix, *self.prefix.parents):
+            return (self.location,)
+        return (self.location, self.prefix)
 
     def exists(self) -> bool:
         return self.python.is_file()
@@ -146,19 +96,6 @@ class Environment:
 
     def _python_output(self, code: str) -> str:
         return process.check_output(self.python, "-c", code).strip()
-
-
-def _pixi_environments(location: Union[str, Path]) -> Dict[str, Environment]:
-    """Environments of a pixi workspace by name, which look like
-    <workspace>/.pixi/envs/<name>.
-    """
-    environments = {}
-    for prefix in sorted((Path(location) / ".pixi" / "envs").glob("*")):
-        subdir = os.path.join(".pixi", "envs", prefix.name)
-        environment = Environment.at_location(location, subdir)
-        if environment.python.is_file():
-            environments[prefix.name] = environment
-    return environments
 
 
 def python_executable(prefix: Path) -> Path:

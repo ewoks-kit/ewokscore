@@ -7,6 +7,7 @@ import pytest
 from ...graph import load_graph
 from ...requirements import _clear_caches
 from ...requirements import add_requirements
+from ...requirements import find_environment
 from ...requirements import generate_requirements
 from ...requirements import install_requirements
 from ...requirements._utils import base_manager
@@ -165,7 +166,7 @@ def test_create_environment(manager_case, environment):
             assert environment.python_version().startswith(f"{PYTHON_MINOR_VERSION}.")
         else:
             assert environment.python_version() == PYTHON_VERSION
-        assert Environment.from_location(environment.location) == environment
+        assert find_environment(environment.location) == environment
         assert_not_installed(environment, DISTRIBUTIONS)
     else:
         # The environment is created when the requirements are installed
