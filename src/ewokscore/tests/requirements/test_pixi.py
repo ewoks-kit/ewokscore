@@ -6,6 +6,7 @@ import pytest
 
 from ...requirements._pixi import PixiManager
 from ...requirements._pixi import PixiRequirements
+from ...requirements._pixi import _with_cache_dir
 from ...requirements._utils.conda_channel import python_specifier
 from ...requirements._utils.files import write_files
 from .utils import DISTRIBUTIONS
@@ -126,3 +127,12 @@ def test_manifest():
 
 def test_version_not_available():
     assert PixiManager("pixi-does-not-exist").version() is None
+
+
+@pytest.mark.parametrize("command", ["pixi", "pixi-does-not-exist"])
+def test_cache_dir_fallback(command):
+    """Pixi gets a temporary cache directory only when it cannot determine one."""
+    if command == "pixi" and PixiManager().version() is None:
+        pytest.skip("pixi is not installed")
+    fallback = "PIXI_CACHE_DIR" in _with_cache_dir((command,), None)
+    assert fallback == (command == "pixi-does-not-exist")
