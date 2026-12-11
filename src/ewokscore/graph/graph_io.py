@@ -11,7 +11,7 @@ from typing import Union
 import networkx
 
 from .. import missing_data
-from ..node import NodeIdType
+from .._types import NodeIdType
 from ..node import get_node_label
 from ..task import Task
 from ..utils import build_close_match_report

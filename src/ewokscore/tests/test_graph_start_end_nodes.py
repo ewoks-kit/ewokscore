@@ -1,5 +1,8 @@
+import pytest
+
 from ..graph import load_graph
 from ..graph.analysis import end_nodes
+from ..graph.analysis import node_has_noncovered_conditions
 from ..graph.analysis import start_nodes
 
 
@@ -57,3 +60,38 @@ def test_graph_start_end_nodes():
 
     assert start_nodes(taskgraph.graph) == {"start1"}
     assert end_nodes(taskgraph.graph) == {"end_always", "end_on_error"}
+
+
+@pytest.mark.parametrize(
+    "values,else_value,noncovered",
+    [
+        ([True, False], None, False),
+        ([True], None, True),
+        ([True, None], None, False),
+        ([[1], ["else"]], ["else"], False),
+        ([[1], [2]], ["else"], True),
+    ],
+)
+def test_node_has_noncovered_conditions(values, else_value, noncovered):
+    nodes = [
+        {
+            "id": "source",
+            "task_type": "method",
+            "task_identifier": "dummy",
+            "conditions_else_value": else_value,
+        }
+    ]
+    links = []
+    for i, value in enumerate(values):
+        nodes.append(
+            {"id": f"target{i}", "task_type": "method", "task_identifier": "dummy"}
+        )
+        links.append(
+            {
+                "source": "source",
+                "target": f"target{i}",
+                "conditions": [{"source_output": "return_value", "value": value}],
+            }
+        )
+    graph = load_graph({"graph": {"id": "test"}, "nodes": nodes, "links": links}).graph
+    assert node_has_noncovered_conditions(graph, "source") == noncovered

@@ -6,7 +6,7 @@ from typing import Union
 
 from networkx import Graph
 
-from ..node.models import NodeIdType
+from .._types import NodeIdType
 from ..node.models import NodePort
 
 GraphSource = Union[str, Path, Mapping, Graph]

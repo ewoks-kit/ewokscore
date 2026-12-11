@@ -6,13 +6,13 @@ from typing import Optional
 from typing import Union
 
 from ._serialization.common.utils.types import GraphSerializer
+from ._types import NodeIdType
 from .events import job_decorator as execute_graph_decorator
 from .graph import TaskGraph
 from .graph import load_graph as _load_graph
 from .graph.execute import sequential
 from .graph.graph_io import update_default_inputs
 from .graph.serialize import GraphRepresentation
-from .node import NodeIdType
 from .task import Task
 
 __all__ = [

@@ -14,6 +14,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Workflow requirements of an unknown package manager are accepted: their python distributions are installed.
+- The JSON schema of `EwoksGraph` describes node id types, link attribute constraints and workflow parameter schemas.
+- Requires pydantic 2.9 or newer.
+
+### Fixed
+
+- Conditional links accept values that are not hashable.
+- `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
+- The label of a node with the integer id `12` is `12`, not `1:2`.
+- `load_graph` loads a sub-graph when its graph node has a label or an integer id.
+- `load_graph` no longer copies graph attributes of a sub-graph, such as `label` and `requirements`, to the graph.
+- `EwoksGraph` rejects a link with both `on_error` and `conditions`.
+- `EwoksGraph` accepts any `conditions_else_value`, not only a boolean.
+- `EwoksGraph` accepts only non-empty string or integer node ids and the tuple or list ids of sub-graph nodes.
+- `EwoksGraph` rejects duplicate node ids.
+- `EwoksGraph` rejects a link or a node alias to a node that does not exist.
+- `EwoksGraph` rejects `sub_source`, `sub_target`, `sub_target_attributes` and `sub_node` for a node with a task type other than `graph`.
+- `EwoksGraph` requires a non-empty `task_identifier`, except for task type `ppfport`.
+- `EwoksGraph` requires a non-empty `task_generator` for task type `generated`.
+- `EwoksGraph` rejects an empty input name, a negative input position and an integer output name.
+- `EwoksGraph` accepts a graph as the `task_identifier` of a node with task type `graph`.
+- `EwoksGraph` rejects a non-empty `task_generator` when the task type is not `generated`.
+- `EwoksGraph` rejects a non-empty `task_identifier` when the task type is `ppfport`.
+- `EwoksGraph` rejects a `null` `default_inputs`.
+- `EwoksGraph` accepts a graph without `id`.
+- `EwoksGraph` rejects `default_error_attributes` with `conditions`.
+- The `id` and `name` of a workflow parameter target in `EwoksGraph` have the types of a node id and an input name.
 
 ## [5.1.0rc9] - 2026-11-22
 

@@ -9,9 +9,9 @@ from typing import Tuple
 
 import networkx
 
+from .._types import NodeIdType
 from ..node.signature import node_signature
 from .models import GraphInput
-from .models import NodeIdType
 from .taskgraph import TaskGraph
 
 
