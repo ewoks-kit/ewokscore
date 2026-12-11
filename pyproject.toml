@@ -25,7 +25,7 @@ dependencies = [
     "packaging",
     "ewoksutils >=2.0.0rc2",
     "importlib_metadata;python_version < '3.9'",
-    "pydantic >= 2",
+    "pydantic >= 2.9",
     "typing_extensions;python_version < '3.12'",
     "backports.strenum;python_version < '3.11'",
     "jsonschema",
