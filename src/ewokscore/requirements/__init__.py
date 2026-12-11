@@ -51,6 +51,20 @@ def managers_supporting_in_place() -> Tuple[str, ...]:
     )
 
 
+def find_environment(location: Union[str, Path]) -> Environment:
+    """Existing python environment at this location, of any supported package
+    manager.
+
+    :raises ValueError: no python environment found, or several pixi environments
+                        and none is the default one
+    """
+    for manager_cls in get_supported_managers().values():
+        environment = manager_cls().find_environment(location)
+        if environment is not None:
+            return environment
+    raise ValueError(f"No python environment found in '{location}'")
+
+
 def add_requirements(
     graph: TaskGraph,
     manager_name: Optional[str] = None,
@@ -262,16 +276,14 @@ def install_requirements(
 
     if location is not None:
         if remove:
-            paths = [location]
-            # Poetry can keep the prefix outside the project (`virtualenvs.path`)
-            if location not in (environment.prefix, *environment.prefix.parents):
-                paths.append(environment.prefix)
             if confirm is not None:
-                described = " and ".join(f"'{path}'" for path in paths)
+                described = " and ".join(
+                    f"'{path}'" for path in environment.directories
+                )
                 confirm(
                     f"This will remove the existing python environment in {described}."
                 )
-            for path in paths:
+            for path in environment.directories:
                 shutil.rmtree(path)
         if remove or not environment.exists():
             if native_dirs:
@@ -320,7 +332,7 @@ def _assert_environment(location: Path) -> None:
     :raises ValueError: the location is not a python environment
     """
     try:
-        Environment.from_location(location)
+        find_environment(location)
     except ValueError:
         raise ValueError(
             f"'{location}' is not a python environment: remove it yourself to "

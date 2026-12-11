@@ -204,6 +204,14 @@ class BaseManager:
         """Environment the manager creates at this location."""
         return Environment.at_location(location, self.ENVIRONMENT_SUBDIR)
 
+    def find_environment(self, location: Union[str, Path]) -> Optional[Environment]:
+        """Existing environment of this manager at this location. Returns None when
+        there is none."""
+        environment = self.environment(location)
+        if environment.exists():
+            return environment
+        return None
+
     def files_environment(
         self, requirements: BaseRequirements, environment: Environment
     ) -> Environment:
