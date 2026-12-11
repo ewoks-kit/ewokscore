@@ -280,20 +280,20 @@ class BaseManager:
         :param requirements: the requirements to install.
         :param environment: the environment to install in.
         :param python_version: python version for which the distributions are
-                               selected, when neither the requirements nor the
-                               environment provide one. Default: the version of the
+                               selected, when neither the environment nor the
+                               requirements provide one. Default: the version of the
                                running python.
         :raises ValueError: no distributions provided to install
         :raises RuntimeError: installation failed
         """
         if not requirements.distributions:
             raise ValueError("No distributions provided to install")
-        # Requirements that do not specify a python version are described for the
-        # python version of the environment they are installed in.
-        if requirements.python.version:
-            python_version = requirements.python.version
-        elif environment.exists():
+        # The python of the environment can differ from the python of the
+        # requirements, for example when the package manager cannot provide it.
+        if environment.exists():
             python_version = environment.python_version()
+        elif requirements.python.version:
+            python_version = requirements.python.version
         elif not python_version:
             python_version = platform.python_version()
         try:
