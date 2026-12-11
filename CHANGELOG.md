@@ -10,10 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add the `yaml_string` workflow representation.
+- Task inputs and outputs of a `"method"` task are validated and coerced with its type annotations.
+- Task discovery reports the outputs of a `"method"` task.
 
 ### Changed
 
 - Workflow requirements of an unknown package manager are accepted: their python distributions are installed.
+- **Breaking**: a `"method"` task has one output per field of its return type, instead of a single
+  `return_value`, when the return type is a pydantic model, dataclass, named tuple or typed dict.
 
 ## [5.1.0rc9] - 2026-11-22
 
