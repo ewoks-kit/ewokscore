@@ -136,7 +136,7 @@ class UvManager(BaseManager):
         self, files: Mapping[str, str], environment: Environment
     ) -> None:
         if self._owns(environment):
-            write_files(environment.location, files)
+            write_files(environment.location, _workspace_root(files))
             self._sync(environment.location)
             return
 
@@ -211,6 +211,16 @@ version = "0.0.0"
 [tool.uv]
 package = false
 """
+
+
+def _workspace_root(files: Mapping[str, str]) -> Dict[str, str]:
+    """Project files that make the project the root of its own workspace. Otherwise
+    uv makes the project a member of a workspace in a parent directory, with the
+    lock file and the environment of that workspace."""
+    pyproject = files.get(_PYPROJECT_FILENAME)
+    if pyproject is None or "[tool.uv.workspace]" in pyproject:
+        return dict(files)
+    return {**files, _PYPROJECT_FILENAME: f"{pyproject}\n[tool.uv.workspace]\n"}
 
 
 def _is_project(directory: Path) -> bool:
