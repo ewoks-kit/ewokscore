@@ -1,6 +1,8 @@
 from collections import defaultdict
+from typing import Any
 from typing import Dict
 from typing import Iterator
+from typing import List
 from typing import Set
 
 import networkx
@@ -279,13 +281,13 @@ def has_required_static_inputs(graph: networkx.DiGraph, node_id: NodeIdType) -> 
 
 def node_condition_values(
     graph: networkx.DiGraph, source_id: NodeIdType
-) -> Dict[str, set]:
-    condition_values = defaultdict(set)
+) -> Dict[str, List[Any]]:
+    condition_values = defaultdict(list)
     for target_id in node_successors(graph, source_id, link_has_conditions=True):
         for condition in graph[source_id][target_id]["conditions"]:
-            varname = condition["source_output"]
-            value = condition["value"]
-            condition_values[varname].add(value)
+            values = condition_values[condition["source_output"]]
+            if condition["value"] not in values:
+                values.append(condition["value"])
     return condition_values
 
 
@@ -293,15 +295,15 @@ def node_has_noncovered_conditions(
     graph: networkx.DiGraph, source_id: NodeIdType
 ) -> bool:
     conditions_else_value = graph.nodes[source_id].get("conditions_else_value", None)
-    complements = {
-        True: {False, conditions_else_value},
-        False: {True, conditions_else_value},
-    }
     condition_values = node_condition_values(graph, source_id)
     for values in condition_values.values():
         for value in values:
-            cvalue = complements.get(value, conditions_else_value)
-            if cvalue not in values:
+            complements = [conditions_else_value]
+            if value is True:
+                complements.append(False)
+            elif value is False:
+                complements.append(True)
+            if not any(cvalue in values for cvalue in complements):
                 return True
     return False
 

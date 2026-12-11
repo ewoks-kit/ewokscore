@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Sqlite3EwoksEventHandler`: add `wal` argument.
 
+### Fixed
+
+- Conditional links accept values that are not hashable.
+- `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
+
 ## [5.1.0rc10] - 2026-12-11
 
 ### Added
