@@ -5,7 +5,7 @@ A **workflow** is a directed graph of nodes connected by links.
 
 A **node** is an opaque unit of execution implemented by a task.
 
-A **task** is the implementation an opaque unit of execution with a signature.
+A **task** is the implementation of an opaque unit of execution with a signature.
 This can be a function written in Python for example. A task can have positional and
 named arguments which can be *required* or *optional*. A task is expected to fail when
 executed without all *required* arguments. A task can have zero, one or more named outputs.
@@ -13,7 +13,8 @@ executed without all *required* arguments. A task can have zero, one or more nam
 A **link** connects a source node to a target node. A link can have the following properties:
   * **required**: The target node *cannot be executed* without this link being triggered first.
   * **optional**: The target node *can be executed* without this link being triggered first.
-  * **conditional**: Has a set of statements that combined are either *True* or *False*.
+  * **conditional**: Has non-empty *conditions* or ``on_error=True``. The link is triggered only when
+    all its *conditions* are fulfilled, or, with ``on_error=True``, only when the source task raises an exception.
   * **data_mapping**: Describes data transfer from source to target.
 
 .. hint::
@@ -32,25 +33,25 @@ Graph definition
 .. code-block:: json
 
     {
-        "graph": {"id": "mygraph"}
+        "graph": {"id": "mygraph"},
         "nodes": [{"id": "name1",
                    "task_type": "class",
                    "task_identifier": "package.module.task.SumTask",
                    "default_inputs": [{"name":"a", "value":1}]},
                   {"id": "name2",
                    "task_type": "class",
-                   "task_identifier": "package.module.task.SumTask"}]
+                   "task_identifier": "package.module.task.SumTask"}],
         "links": [{"source": "name1",
                    "target": "name2",
                    "data_mapping":[{"source_output":"result",
-                                    "target_input":"a"}]}],
+                                    "target_input":"a"}]}]
     }
 
 Graph attributes
 ^^^^^^^^^^^^^^^^
 * *id* (optional): graph identifier unique to a database of graphs (Default: "notspecified")
 * *label* (optional): non-unique label to be used when identifying a graph for human consumption
-* *schema_version* (optional): the schema version of this graph representation (Default: "1.2")
+* *schema_version* (optional): the schema version of this graph representation (Default: the latest schema version)
 * *workflow_input_schema* (optional): A `JSON schema <https://json-schema.org/draft/2020-12>`_ defining the inputs of the workflow, representing a subset of the node inputs.
   It has these keys:
 
@@ -76,7 +77,7 @@ The *input_nodes* and *output_nodes* have these attributes
 
 * *id*: non-unique node identifier which will be used in links with a super graph. When there are
   multiple nodes with the same *id*, a single link will be expanded to multiple links at runtime.
-* *node*: node identifier which must be in the node attributes of this graphs
+* *node*: node identifier which must be in the node attributes of this graph
 * *sub_node* (optional): in case *node* is a graph we need to specify the node *id* inside
   that graph. The *sub_node* can be an *id* from the node attributes of the sub-graph or
   from sub-graph attributes *input_nodes* or *output_nodes*.
@@ -99,11 +100,11 @@ which in turn has an input node ``"start"`` and output node ``"end"``:
                 {"id": "out1", "node": "id3"},
                 {"id": "out2", "node": "id2", "sub_node": "end"}
             ]
-        }
+        },
         "nodes": [
             {"id": "id1", "task_type": "class", "task_identifier": "..."},
             {"id": "id2", "task_type": "graph", "task_identifier": "..."},
-            {"id": "id3", "task_type": "class", "task_identifier": "..."},
+            {"id": "id3", "task_type": "class", "task_identifier": "..."}
         ]
     }
 
@@ -114,15 +115,15 @@ The id's ``"in1"``, ``"in2"``, ``"out1"`` and ``"out2"`` can be used by a super-
     {
         "graph": {
             "label": "supergraph"
-        }
+        },
         "nodes": [
             {"id": "id1", "task_type": "class", "task_identifier": "..."},
             {"id": "id2", "task_type": "graph", "task_identifier": "subgraph.json"},
             {"id": "id3", "task_type": "class", "task_identifier": "..."}
-        ]
+        ],
         "links": [
             {"source": "id1", "target": "id2", "sub_target":"in1"},
-            {"source": "id2", "sub_source":"out2", "target": "id3"},
+            {"source": "id2", "sub_source":"out2", "target": "id3"}
         ]
     }
 
@@ -134,18 +135,18 @@ Node attributes
   Serialized to JSON, this id is an array, for example ``["id2", ["sub", "task1"]]``.
 * *label* (optional): non-unique label to be used when identifying a node for human consumption
 * *task_identifier*: specifies the unit of execution: a non-empty string. For the exceptions, see *graph* and *ppfport* below.
-* *task_type*: defines the meaning of *task_identifier* and can have of these values:
+* *task_type*: defines the meaning of *task_identifier* and can have one of these values:
 
-  * *class*: *task_identifier* is the full qualifier name of a task class (statically defined)
+  * *class*: *task_identifier* is the fully qualified name of a task class (statically defined)
   * *generated*: *task_identifier* is an argument that is used by *task_generator* to generate
     a task at runtime
-  * *method*: *task_identifier* is the full qualifier name of a function
+  * *method*: *task_identifier* is the fully qualified name of a function
   * *graph*: *task_identifier* is the file name of a graph, or a graph (a non-empty ``dict``)
-  * *ppfmethod*: *task_identifier* is the full qualifier name of a *pypushflow* function (special input/output convention)
-  * *ppfport*: special *ppfmethod* which is the *identify mapping*. *task_identifier* must be missing or empty.
-  * *script*: *task_identifier* is the absolute path of a python or shell script
-  * *notebook*: *task_identifier* is the absolute path of a jupyter notebook
-* *task_generator*: the full qualifier name of a method that generates a task at runtime
+  * *ppfmethod*: *task_identifier* is the fully qualified name of a *pypushflow* function (special input/output convention)
+  * *ppfport*: special *ppfmethod* which is the *identity mapping*. *task_identifier* must be missing or empty.
+  * *script*: *task_identifier* is the path of a python or shell script, or a shell command
+  * *notebook*: *task_identifier* is the path of a jupyter notebook
+* *task_generator*: the fully qualified name of a method that generates a task at runtime
   based on *task_identifier*. Required and non-empty when *task_type* is *generated*. Must be missing or empty for the other task types.
 * *default_inputs* (optional): default input arguments (used when not provided by the output of other tasks).
   The *name* of an argument is a non-empty string, or a position (an integer, 0 or more) for a positional argument.
@@ -160,9 +161,12 @@ Node attributes
   should be executed before all others  (to be used as an escape hatch when the graph analysis fails to correctly assert
   the start nodes).
 * *conditions_else_value* (optional): the *else* value of conditional links: any Python value (Default: ``None``).
+  A condition with this value is fulfilled when the source output is not equal to the value of
+  another condition on the same output.
 * *default_error_node* (optional): when set to ``True`` all nodes without error handler will be linked to this node.
+  The default error nodes and their descendants are not linked.
 * *default_error_attributes* (optional): when ``default_error_node=True`` this dictionary is used as attributes for the
-  error handler links. The default is ``{"map_all_data": True}``. The link attribute ``"on_error"`` is forced to be ``True``,
+  error handler links. When they have no *data_mapping* and no *map_all_data*, *map_all_data* is ``True``. The link attribute ``"on_error"`` is forced to be ``True``,
   so these attributes cannot have *conditions*.
 
 Link attributes
@@ -185,11 +189,13 @@ Link attributes
 
     A ``"target_input"`` is a non-empty string, or a position (an integer, 0 or more) for a positional argument.
     A ``"source_output"`` is a string.
-    If ``"source_output"`` is ``None`` or missing, the complete output of the source will be passed to the corresponding
-    ``"target_input"`` or the target.
+    If ``"source_output"`` is ``None``, empty or missing, the ``dict`` of all source outputs is passed to the
+    ``"target_input"``.
 * *map_all_data* (optional): Setting this to ``True`` is equivalent to *data_mapping* being the identity mapping for
-  all input names. Cannot be used in combination with a non-empty *data_mapping*.
+  all output names of the source. Cannot be used in combination with a non-empty *data_mapping*.
 * *conditions* (optional): Provides a list of expected values for source outputs. A value can be any Python value.
+  The link is triggered when each source output is equal to its expected value.
+
     .. code-block:: json
 
         {
@@ -197,14 +203,14 @@ Link attributes
         }
 * *on_error* (optional): A special condition "the source task raises an exception". Cannot be used in combination with *conditions*.
 * *required* (optional): The link is *required* when set to ``True``. The link is *optional* if ``False``.
-  A target node can only be executed after all its required predecessors have executed successfully.
+  A target node can only be executed after all its required links have been triggered.
   If a target has multiple required incoming links, it will be scheduled once all corresponding source
-  tasks have completed (and may be scheduled multiple times as additional inputs from optional links arrive).
+  tasks have completed. After that, it executes again each time a new input arrives from any incoming link.
   See :ref:`Node execution section <node-execution>` for more details.
 
-  If the attribute is not explicitly specified (default behavior), the link is considered required when
-  it is unconditional (i.e. has no *conditions* nor ``on_error=True``) and all ancestors of the source
-  node are connected through required links. Otherwise, the link is treated as optional.
+  If the attribute is not explicitly specified (default behavior), the link is required when it has no
+  *conditions*, ``on_error`` is not ``True`` and all links upstream of the source node are required.
+  Otherwise, the link is optional.
 * *cache_if_optional* (optional): Cache the inputs from this link for subsequent calls when it is optional.
   The inputs from required links are always cached. By default inputs from optional links are not *cached*
   but they are *buffered* until the target node can be executed. From then on only the last item is *retained*
@@ -216,8 +222,12 @@ Link attributes
 Node execution
 --------------
 
-A node executes whenever all its inputs from required links are available. Inputs from required links are
-*cached* per link and reused for all subsequent executions.
+This section describes event-driven engines such as *ewoksppf*. The sequential engine of *ewokscore*
+executes each node once, with the inputs from all its links.
+
+A node executes for the first time when all its required links have triggered. After that, each new input
+from a link causes one more execution. Inputs from required links are *cached* per link and reused for all
+subsequent executions.
 
 Inputs from optional links influence execution depending on when they arrive and their
 configuration.
@@ -236,7 +246,8 @@ First execution
 ^^^^^^^^^^^^^^^
 When all inputs from required links become available:
 
-- the node executes once with all *cached* inputs and the first buffered inputs from optional links (if any)
+- the node executes once with all *cached* inputs and the first buffered inputs from optional links (if any).
+  An input from an optional link with ``cache_if_optional=True`` is cached, not buffered, so it does not cause an execution of its own
 - repeat this for the other buffered inputs from optional links: one execution per buffered input in arrival order
 - after all buffered inputs are processed:
   
@@ -249,9 +260,8 @@ After the first execution
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 After the node has executed at least once:
 
-- every new input (required or optional) triggers one execution with:
-  - all cached inputs, and
-  - the last or newly arrived retained inputs
+- each new input (from a required or optional link) causes one execution. The execution uses all cached inputs
+  and the retained input, if there is one.
 
 Inputs from required links:
 
@@ -270,9 +280,12 @@ Inputs from optional links with ``cache_if_optional=False``:
 
 Summary
 ^^^^^^^
-- *cached*: stored permanently per link and reused in all executions
+- *cached*: kept per link until the next input on the same link replaces it. Used in all executions.
 - *buffered*: queued before the first execution (FIFO)
-- *retained*: single optional input remembered after execution and replaced by the next one
+- *retained*: one input for all optional links without caching. The next input from any of these links replaces it.
+
+When two links give the same input name, the value from a cached optional link replaces the value from a
+required link. The retained input replaces both.
 
 Example 1
 ^^^^^^^^^
@@ -317,11 +330,11 @@ Here are several possible trigger orders and their resulting executions:
 +======================================+=======================================================================+
 | A,   B,   C,   D,   A2,  C2,  D2     | (A+B),  (A+B+C),  (A+B+C+D),  (A2+B+C+D),  (A2+B+C2+D),  (A2+B+C2+D2) |
 +--------------------------------------+-----------------------------------------------------------------------+
-| C,   D,   A,   B,   A2,  C2,  D2     |         (A+B+C),  (A+B+C+D),  (A2+B+C+D),  (A2+B+C2+D),  (A2+B+C2+D2) |
+| C,   D,   A,   B,   A2,  C2,  D2     |                   (A+B+C+D),  (A2+B+C+D),  (A2+B+C2+D),  (A2+B+C2+D2) |
 +--------------------------------------+-----------------------------------------------------------------------+
 | A,   C,   B,   D,   A2,  C2,  D2     |         (A+B+C),  (A+B+C+D),  (A2+B+C+D),  (A2+B+C2+D),  (A2+B+C2+D2) |
 +--------------------------------------+-----------------------------------------------------------------------+
-| C,   A,   D,   B,   A2,  C2,  D2     |         (A+B+C),  (A+B+C+D),  (A2+B+C+D),  (A2+B+C2+D),  (A2+B+C2+D2) |
+| C,   A,   D,   B,   A2,  C2,  D2     |                   (A+B+C+D),  (A2+B+C+D),  (A2+B+C2+D),  (A2+B+C2+D2) |
 +--------------------------------------+-----------------------------------------------------------------------+
 
 Task scheduling
@@ -330,9 +343,9 @@ Task scheduling
 A *workflow execution engine* orchestrates the order in which nodes are executed and the transfer
 and caching of node inputs. This is referred to as *task scheduling*.
 
-The execution of a workflow starts by executing all **start nodes**. When a graph has nodes without predecessors,
-those are the start tasks. Otherwise all nodes without required predecessors and with all required
-arguments statically defined are start nodes.
+The execution of a workflow starts by executing all **start nodes**: the nodes without predecessors and the
+nodes with ``force_start_node=True``. When there are none, the start nodes are the nodes without required
+predecessors, with task type *class* and with default inputs for all required arguments.
 
 *ewokscore* has a native, sequential execution engine which can be used like this
 
@@ -342,7 +355,8 @@ arguments statically defined are start nodes.
 
   result = execute_graph("/path/to/graph.json")
 
-The `execute_graph` method can be imported from the *ewoks* binding projects for more complex task scheduling.
+This engine cannot execute graphs with cycles or conditional links.
+The ``execute_graph`` method can be imported from the *ewoks* binding projects for more complex task scheduling.
 
 Task implementation
 -------------------
@@ -352,7 +366,7 @@ All tasks are defined at runtime in Python by a class derived from the ``Task`` 
   (output from previous tasks or default input values)
 * optional input names: no default values provided (need to be handled in the ``run`` method)
 * output names: can be connected to downstream input names
-* required positional inputs: a positive number
+* required positional inputs: the number of required positional inputs (zero or more)
 
 For example
 
@@ -372,16 +386,16 @@ For example
                 result += self.inputs.b
             self.outputs.result = result
 
-When a task is defined as a *method*, *script* or *notebook*, a class wrapper will be generated automatically:
+When a task is defined as a *method*, *ppfmethod*, *ppfport*, *script* or *notebook*, a class wrapper will be generated automatically:
 
 * *method*: defined by a `Task` class with one required input argument ("_method": full qualifier name of the method)
   and one output argument ("return_value")
 * *ppfmethod*: same as *method* but it has one optional input "_ppfdict" and one output "_ppfdict". The output
-  dictonary is the input dictionary updated by the method. The input dictionary is unpacked before passing to the method.
+  dictionary is the input dictionary updated by the method. The input dictionary is unpacked before passing to the method.
   The output dictionary is unpacked when checking conditions in links.
 * *ppfport*: *ppfmethod* which is the identity mapping
-* *script*: defined by a `Task` class with one required input argument ("_script": path to the script)
-  and one output argument ("return_code")
+* *script*: defined by a `Task` class with one required input argument ("_script": path to the script or a command)
+  and three output arguments ("return_code", "out" and "err")
 * *notebook*: defined by a `Task` class with one required input argument ("_notebook": path to the notebook)
   and two output arguments ("results" and "output_notebook")
 
