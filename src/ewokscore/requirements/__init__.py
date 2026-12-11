@@ -5,6 +5,7 @@ import re
 import shutil
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 from typing import Callable
 from typing import Dict
 from typing import Mapping
@@ -13,7 +14,6 @@ from typing import Sequence
 from typing import Tuple
 from typing import Union
 
-from ..graph import TaskGraph
 from ..hashing import uhash
 from ._utils import parse
 from ._utils._supported import get_supported_managers
@@ -26,6 +26,9 @@ from ._utils.metadata import last_resort
 from ._utils.metadata.from_python import current_requirements
 from ._utils.metadata.models import BootstrapInfo
 from .environment import Environment
+
+if TYPE_CHECKING:
+    from ..graph import TaskGraph
 
 logger = logging.getLogger(__file__)
 
@@ -51,7 +54,7 @@ def managers_supporting_in_place() -> Tuple[str, ...]:
 
 
 def add_requirements(
-    graph: TaskGraph,
+    graph: "TaskGraph",
     manager_name: Optional[str] = None,
     manager_command: Tuple[str, ...] = tuple(),
     bootstrap: Optional[Mapping[str, str]] = None,
@@ -115,7 +118,7 @@ def _clear_caches() -> None:
     _manager_distribution_count.cache_clear()
 
 
-def get_requirements(graph: TaskGraph) -> BaseRequirements:
+def get_requirements(graph: "TaskGraph") -> BaseRequirements:
     """Extract requirements from a workflow definition."""
     requirements = graph.graph.graph.get("requirements", None)
     no_requirements = not requirements
@@ -134,7 +137,7 @@ def get_requirements(graph: TaskGraph) -> BaseRequirements:
     return requirements
 
 
-def environment_name(graph: TaskGraph) -> str:
+def environment_name(graph: "TaskGraph") -> str:
     """Name of the python environment of a workflow: its identifier, or a hash of
     the workflow when it does not have one.
     """

@@ -2,7 +2,6 @@ from typing import Callable
 from typing import Optional
 from typing import Tuple
 
-import networkx
 from packaging.version import parse as parse_version
 
 
@@ -17,7 +16,7 @@ class SchemaMetadata:
     def __init__(
         self,
         ewokscore_bounds: Tuple[str, Optional[str]],
-        update_method: Optional[Callable[[networkx.DiGraph], None]],
+        update_method: Optional[Callable[[dict], None]],
     ) -> None:
         lower, upper = ewokscore_bounds
         if upper:

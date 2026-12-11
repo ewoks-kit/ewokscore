@@ -1,15 +1,18 @@
 import logging
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import Dict
 from typing import Set
 
-from ....graph import TaskGraph
 from .from_requirements_txt import requirements_txt_metadata
+
+if TYPE_CHECKING:
+    from ....graph import TaskGraph
 
 logger = logging.getLogger(__name__)
 
 
-def last_resort_requirements(graph: TaskGraph) -> Dict[str, Any]:
+def last_resort_requirements(graph: "TaskGraph") -> Dict[str, Any]:
     """Last resort when installing a workflow that does not have requirements:
     guess the requirements from the workflow nodes.
     """

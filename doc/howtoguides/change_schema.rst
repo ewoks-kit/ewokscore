@@ -11,8 +11,8 @@ The dictionary contains the schema version metadata (more on this below) indexed
         [...]
 
         return {
-            parse_version("0.0"): SchemaMetadata(("0.0", "0.0.1"), v0_update),
-            parse_version("1.0"): SchemaMetadata(("0.1.0-rc", None), from_v1_0_to_v1_1),
+            parse_version("0.0"): SchemaMetadata(("0.0", "0.0.1"), None),
+            parse_version("1.0"): SchemaMetadata(("0.1.0-rc", None), v1_1.from_previous),
             parse_version("1.1"): SchemaMetadata(("0.1.0-rc", None), None),
         }
 
@@ -38,7 +38,49 @@ To add a new version, add an entry in the dictionary returned by ``get_versions`
 The ``SchemaMetadata`` creation needs two arguments:
 
 - ``ewokscore`` version bounds (stored as a 2-tuple of `Version`_): the first tuple value is the lowest ``ewokscore`` version that supports this schema, the second is the highest version that supports this schema (put ``None`` if there is no upper bound).
-- a function that converts this schema version to the next version. The function can be defined in the ``update`` submodule. If the version is the latest one, put ``None`` since there is no next version.
+- the function that converts this schema version to the next version: ``from_previous`` of the module of the next schema version (see below). If the version is the latest one, put ``None`` since there is no next version.
+  The function receives the workflow as a dictionary (``{"graph": ..., "nodes": [...], "links": [...]}``) and changes it in place.
+  ``load_graph`` and the models use the same functions.
+
+Keep a model of each schema version
+-----------------------------------
+
+``ewokscore.graph.schema.models`` has one module per schema version, for example ``v1_4.py``. It contains the model of that schema version.
+``ewokscore.graph.schema.model.EwoksGraph`` derives from the model of the latest schema version.
+It validates a workflow of an older schema version with the model of that version.
+Then it converts the workflow to the next schema version with ``from_previous`` of the next module, until the latest schema version.
+
+After a final ewokscore release, do not change the module of a schema version: workflows of that schema version exist.
+A change goes into a new schema version.
+A test compares a fingerprint of the JSON schema of each model with ``_FINGERPRINTS`` in ``tests/test_graph_schemas.py``. Descriptions are not part of the fingerprint.
+For a new schema version, do all the steps below.
+
+1. Add a module for the new schema version, for example ``models/v1_5.py``.
+   Import the models that do not change from the module of the previous schema version.
+   Define the models that change, and every model that contains them (see ``models/v1_3.py``).
+   Set the default of ``schema_version`` to the new version.
+   Add the new module to ``MODELS`` in ``models/__init__.py``.
+   In ``model.py``, derive ``EwoksGraph`` from the new model.
+   Add ``from_previous`` to the new module: it converts a workflow of the previous schema version to the new schema version (see ``models/v1_3.py``).
+   In ``get_versions``, put it as the conversion function of the previous schema version.
+   Add the fingerprint of the new model to ``_FINGERPRINTS``: the failing test gives it.
+   Before the final ewokscore release, update the fingerprint when you change the model of the new schema version.
+   A test fails when a schema version has no module, or when ``EwoksGraph`` does not derive from the model of the latest schema version.
+
+2. Merge the pull request. Release ewokscore. A pre-release is sufficient.
+
+3. In ewoks, run the `Save workflows <https://github.com/ewoks-kit/ewoks/actions/workflows/save-workflows.yml>`_ GitHub workflow on the ``main`` branch.
+   For ewokscore, type the version that you released in step 2.
+   For ewoks and ewoksorange, type versions on PyPI that accept this ewokscore version.
+   The ewoks version must be 7.0.0 or later.
+   The GitHub workflow saves the Ewoks workflow as JSON, YAML and OWS files for each package manager: ``pip-venv``, ``uv``, ``poetry``, ``conda`` and ``pixi``.
+
+4. Download the ``saved-workflows`` artifact of the workflow run.
+   It contains the files of the new schema version only.
+   Extract them in ``src/ewoks/tests/requirements/saved_workflows`` of ewoks and open a pull request.
+
+5. When you typed an ewoks pre-release in step 3, do steps 3 and 4 again after the final release of that ewoks version.
+   For example, ewoks 7.0.0rc2 saved the workflows: do steps 3 and 4 again with ewoks 7.0.0.
 
 Update the schema version changelog
 -----------------------------------
