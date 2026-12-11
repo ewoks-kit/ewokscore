@@ -4,13 +4,17 @@ import sys
 
 import pytest
 
+from ...requirements import find_environment
+from ...requirements import install_requirements
 from ...requirements._pixi import PixiManager
 from ...requirements._pixi import PixiRequirements
 from ...requirements._utils.conda_channel import python_specifier
 from ...requirements._utils.files import write_files
+from ...requirements._utils.parse import parse_requirements
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
+from .utils import assert_installed
 from .utils import manager_requirements
 
 
@@ -126,3 +130,34 @@ def test_manifest():
 
 def test_version_not_available():
     assert PixiManager("pixi-does-not-exist").version() is None
+
+
+@pytest.mark.skipif(PixiManager().version() is None, reason="pixi is not installed")
+@pytest.mark.parametrize("native_dirs", [False, True])
+def test_install_detached_environments(native_dirs, monkeypatch, tmp_path):
+    """The pixi configuration of the user keeps environments outside the workspace
+    (`detached-environments`). The environment of a workflow is inside the
+    workspace, except with `native_dirs`."""
+    pixi_home = tmp_path / "pixi_home"
+    write_files(pixi_home, {"config.toml": "detached-environments = true\n"})
+    monkeypatch.setenv("PIXI_HOME", str(pixi_home))
+    monkeypatch.chdir(tmp_path)
+    requirements = parse_requirements(
+        manager_requirements(
+            "pixi", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=None if native_dirs else tmp_path / "envs",
+        manager_name="pixi",
+        native_dirs=native_dirs,
+    )
+
+    assert_installed(environment, DISTRIBUTIONS)
+    # Not resolved: on Linux and macOS, `.pixi/envs` links to detached environments
+    inside = environment.location in environment.prefix.parents
+    assert inside != native_dirs
+    assert find_environment(environment.location) == environment
