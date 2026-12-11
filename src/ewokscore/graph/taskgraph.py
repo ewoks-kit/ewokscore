@@ -228,8 +228,8 @@ def merge_graphs(
         root_dir=root_dir,
         root_module=root_module,
     )
-    if graph_attrs:
-        ret.graph.graph.update(graph_attrs)
+    if graph_attrs is not None:
+        ret.graph.graph = dict(graph_attrs)
     return ret
 
 
