@@ -100,11 +100,21 @@ def execute_graph(
     merge_outputs: Optional[bool] = True,
     output_tasks: Optional[bool] = False,
 ) -> Union[Dict[NodeIdType, Task], Dict[str, Any]]:
-    """Sequential execution of DAGs.
+    """Execute a directed acyclic graph, one task after the other.
 
-    When `output_tasks` is `True` the arguments `outputs` and `merge_outputs`
-    are ignored and instead of returning output values, it returns `Task` instances.
-    This was introduced for testing.
+    :param graph: the graph to execute.
+    :param varinfo: arguments of the `Variable` of each task output, for example
+                    `root_uri` and `scheme` to persist the outputs.
+    :param execinfo: execution information, for example the job identifier and
+                     the event handlers. Without it, no execution events are sent.
+    :param task_options: extra arguments of each task constructor.
+    :param raise_on_error: raise the exception of a failed task.
+    :param outputs: the task outputs to return (see `graph_io.parse_outputs`).
+                    Default: the outputs of the end nodes.
+    :param merge_outputs: return the outputs of all tasks in one dictionary instead
+                          of one dictionary per node identifier.
+    :param output_tasks: return the `Task` instances instead of the output values.
+                         `outputs` and `merge_outputs` are then ignored.
     """
     with events.workflow_context(execinfo, workflow=graph) as execinfo:
         if analysis.graph_is_cyclic(graph):
