@@ -4,11 +4,11 @@ from typing import Optional
 from typing import Union
 
 from ... import missing_data
+from ..._types import NodeIdType
 from ...graph import load_graph
 from ...graph.analysis import end_nodes
 from ...graph.execute.sequential import instantiate_task_static
 from ...graph.taskgraph import TaskGraph
-from ...node import NodeIdType
 from ...task import Task
 from ...variable import value_from_transfer
 

@@ -28,6 +28,7 @@ from pydantic import ValidationError
 from . import events
 from . import missing_data
 from . import node
+from ._types import NodeIdType
 from .hashing import UniversalHashable
 from .model import BaseInputModel
 from .model import BaseOutputModel
@@ -66,7 +67,7 @@ class Task(Registered, UniversalHashable, register=False):
         self,
         inputs: Optional[Mapping] = None,
         varinfo: Optional[dict] = None,
-        node_id: Optional[node.NodeIdType] = None,
+        node_id: Optional[NodeIdType] = None,
         node_attrs: Optional[dict] = None,
         execinfo: Optional[dict] = None,
         profile_directory: Optional[dict] = None,
@@ -633,7 +634,7 @@ class Task(Registered, UniversalHashable, register=False):
             return str(self)
 
     @property
-    def node_id(self) -> node.NodeIdType:
+    def node_id(self) -> NodeIdType:
         return self.__node_id
 
     @property
