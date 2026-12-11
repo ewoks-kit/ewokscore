@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from ...requirements import find_environment
 from ...requirements._poetry import PoetryManager
 from ...requirements._poetry import _pyproject
 from ...requirements._utils.files import write_files
-from ...requirements.environment import Environment
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
@@ -110,4 +110,4 @@ def test_create_environment_location(native_dirs, tmp_path):
     else:
         environment = PoetryManager().create_environment(location)
         assert environment.prefix == location / ".venv"
-    assert Environment.from_location(location) == environment
+    assert find_environment(location) == environment

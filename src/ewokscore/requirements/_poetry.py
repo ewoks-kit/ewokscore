@@ -17,7 +17,7 @@ from typing import Union
 
 from pydantic import Field
 
-from ._utils import poetry_project
+from ._utils import process
 from ._utils import requirements_txt
 from ._utils import toml_dependencies
 from ._utils.base_manager import BaseManager
@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 _MINIMUM_VERSION = (1, 8)
 
+_PYPROJECT_FILENAME = "pyproject.toml"
 _LOCK_FILENAME = "poetry.lock"
 
 
@@ -83,7 +84,7 @@ class PoetryManager(BaseManager):
         """Returns None when this manager is not available."""
         try:
             output = self._check_output(
-                "--version", extra_env=poetry_project.python_env(sys.executable)
+                "--version", extra_env=_python_env(sys.executable)
             )
         except RuntimeError:
             return None
@@ -130,14 +131,14 @@ class PoetryManager(BaseManager):
     ) -> Environment:
         # The project that poetry attaches the environment to. Its python version
         # is not constrained yet: the requirements provide it when they are installed.
-        write_files(location, {poetry_project.PYPROJECT_FILENAME: _pyproject([], "")})
+        write_files(location, {_PYPROJECT_FILENAME: _pyproject([], "")})
         self._check_call(
             "-C",
             location,
             "env",
             "use",
             _base_python(python_version),
-            extra_env=poetry_project.python_env(sys.executable, in_project=in_project),
+            extra_env=_python_env(sys.executable, in_project=in_project),
         )
         return self.environment(location)
 
@@ -148,7 +149,7 @@ class PoetryManager(BaseManager):
         environment = super().environment(location)
         if environment.exists():
             return environment
-        python = poetry_project.project_python(location, self._cmd_args)
+        python = _project_python(location, self._cmd_args)
         if python is None:
             return environment
         return Environment(location=environment.location, python=python)
@@ -157,7 +158,7 @@ class PoetryManager(BaseManager):
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
         project = Path(sys.prefix).parent
-        files = read_files(project, poetry_project.PYPROJECT_FILENAME, _LOCK_FILENAME)
+        files = read_files(project, _PYPROJECT_FILENAME, _LOCK_FILENAME)
         if len(files) == 2:
             return files
         # No poetry project: no files
@@ -172,14 +173,14 @@ class PoetryManager(BaseManager):
         pyproject = _pyproject(
             requirements_txt.manifest_requirements(distributions), python_version
         )
-        files = {poetry_project.PYPROJECT_FILENAME: pyproject}
+        files = {_PYPROJECT_FILENAME: pyproject}
 
         with temporary_files(files) as directory:
             self._check_call(
                 "-C",
                 directory,
                 "lock",
-                extra_env=poetry_project.python_env(sys.executable),
+                extra_env=_python_env(sys.executable),
             )
             lock = read_files(directory, _LOCK_FILENAME)
 
@@ -255,7 +256,53 @@ def _version_tuple(version: str) -> Tuple[int, ...]:
 def _environment_env(environment: Environment) -> Dict[str, Optional[str]]:
     """Variables for poetry commands on the project of this environment."""
     in_project = environment.prefix == environment.location / ".venv"
-    return poetry_project.python_env(environment.python, in_project=in_project)
+    return _python_env(environment.python, in_project=in_project)
+
+
+def _project_python(
+    location: Union[str, Path], command: Sequence[str] = ("poetry",)
+) -> Optional[Path]:
+    """Python interpreter of the environment that poetry created for the project at
+    this location. Returns None when the location is not a poetry project with an
+    environment."""
+    if not (Path(location) / _PYPROJECT_FILENAME).is_file():
+        return None
+    try:
+        python = process.check_output(
+            *command,
+            "-C",
+            location,
+            "env",
+            "info",
+            "--executable",
+            extra_env=_python_env(sys.executable, in_project=False),
+        ).strip()
+    except RuntimeError:
+        return None
+    if not python:
+        return None
+    return Path(python)
+
+
+def _python_env(
+    python: Union[str, Path], in_project: bool = True
+) -> Dict[str, Optional[str]]:
+    """Poetry searches `PATH` for a python interpreter, which is not necessarily
+    a working one. Make sure it finds this interpreter first. With `in_project`,
+    the prefix of a project is its `.venv` directory. Otherwise the poetry
+    configuration decides.
+    """
+    path = os.environ.get("PATH", "")
+    env = {
+        "PATH": os.pathsep.join([str(Path(python).parent), path]),
+        # Poetry uses an active virtual or conda environment, for example the one
+        # of `poetry run`, instead of the environment of the project
+        "VIRTUAL_ENV": None,
+        "CONDA_PREFIX": None,
+    }
+    if in_project:
+        env["POETRY_VIRTUALENVS_IN_PROJECT"] = "true"
+    return env
 
 
 def _is_project(directory: Path) -> bool:
