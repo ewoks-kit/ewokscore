@@ -56,9 +56,17 @@ def add_requirements(
     manager_command: Tuple[str, ...] = tuple(),
     bootstrap: Optional[Mapping[str, str]] = None,
 ) -> str:
-    """Add requirements to a workflow definition in-place. Returns the name of the
-    package manager that generated them.
-    `bootstrap`: see `generate_requirements`.
+    """Add the requirements of the current python environment to a workflow
+    definition in-place.
+
+    :param graph: the workflow.
+    :param manager_name: package manager that generates the requirements. Default:
+                         the package manager of the current python environment.
+    :param manager_command: command that runs the package manager. Requires
+                            `manager_name`.
+    :param bootstrap: version of each distribution needed to load the workflow and
+                      install its requirements.
+    :returns: name of the package manager that generated the requirements.
     """
     requirements = generate_requirements(
         manager_name=manager_name, manager_command=manager_command, bootstrap=bootstrap
@@ -73,11 +81,17 @@ def generate_requirements(
     bootstrap: Optional[Mapping[str, str]] = None,
 ) -> dict:
     """Requirements of the current python environment, as stored in the
-    `requirements` graph attribute. `bootstrap` gives the version of each
-    distribution needed to load the workflow and install its requirements.
+    `requirements` graph attribute.
 
     The result is cached until `install_requirements` installs in the current
     environment.
+
+    :param manager_name: package manager that generates the requirements. Default:
+                         the package manager of the current python environment.
+    :param manager_command: command that runs the package manager. Requires
+                            `manager_name`.
+    :param bootstrap: version of each distribution needed to load the workflow and
+                      install its requirements.
     """
     requirements = _gather_requirements(manager_name, manager_command)
     if bootstrap:

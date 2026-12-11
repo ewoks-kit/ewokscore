@@ -277,10 +277,13 @@ class BaseManager:
         python_version: Optional[str] = None,
     ) -> None:
         """Install the python distributions of the requirements in an environment.
-        `python_version` is used when neither the requirements nor the environment
-        provide a python version, and the version of the running python when
-        `python_version` is not given.
 
+        :param requirements: the requirements to install.
+        :param environment: the environment to install in.
+        :param python_version: python version for which the distributions are
+                               selected, when neither the requirements nor the
+                               environment provide one. Default: the version of the
+                               running python.
         :raises ValueError: no distributions provided to install
         :raises RuntimeError: installation failed
         """
@@ -313,11 +316,13 @@ class BaseManager:
         environment: Environment,
         specifiers: Sequence[str],
     ) -> None:
-        """Install the distributions, described by PEP 508 specifiers, that an
-        existing environment does not have. The installed versions are kept, except
-        when the package manager installed project files that allow other versions:
-        a warning lists the versions that changed.
+        """Install the distributions that an environment does not have. The
+        installed versions are kept, except when the package manager installed project
+        files that allow other versions: a warning lists the versions that changed.
 
+        :param requirements: the requirements installed in the environment.
+        :param environment: an existing environment.
+        :param specifiers: PEP 508 specifiers of the distributions.
         :raises RuntimeError: installation failed
         """
         missing = [
@@ -390,10 +395,12 @@ class BaseManager:
         environment: Environment,
         specifiers: Sequence[str],
     ) -> None:
-        """Install distributions, described by PEP 508 specifiers, in an existing
-        environment, keeping the installed versions when the files of the package
-        manager pin them.
+        """Install distributions in an environment. The installed versions are
+        kept when the files of the package manager pin them.
 
+        :param requirements: the requirements installed in the environment.
+        :param environment: an existing environment.
+        :param specifiers: PEP 508 specifiers of the distributions.
         :raises RuntimeError: installation failed
         """
         pass
