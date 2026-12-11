@@ -157,19 +157,25 @@ def install_requirements(
     confirm: Optional[Callable[[str], None]] = None,
     native_dirs: bool = False,
 ) -> Environment:
-    """Install workflow requirements in a python environment named `env_name`,
-    created inside `env_root`, inside `~/.ewoks/envs` or, with `native_dirs`,
-    inside the environment directory of the package manager, or in the current
-    python environment when no name is provided. An environment
-    that already exists is installed in, or removed first when `clean`.
-    The files of the package manager are installed when the requirements provide
-    them, the installed python distributions otherwise or when that installation
-    failed. `extra_distributions`, PEP 508 specifiers, are added when the environment
-    does not have them, which can change installed versions when the files of the
-    package manager allow it.
-    `confirm` is called with a description of an installation or a removal before
-    it starts.
+    """Install workflow requirements in a python environment.
 
+    The files of the package manager are installed when the requirements contain
+    them. Otherwise, or when that installation fails, the python distributions of
+    the requirements are installed.
+
+    :param env_name: name of the environment. Without a name, the requirements are
+                     installed in the current python environment.
+    :param env_root: directory that contains the environment. Default:
+                     `~/.ewoks/envs`.
+    :param native_dirs: without `env_root`, use the environment directory of the
+                        package manager instead of `~/.ewoks/envs`.
+    :param extra_distributions: PEP 508 specifiers to add when the environment does
+                                not have them. They can change installed versions
+                                when the files of the package manager allow it.
+    :param clean: remove the environment first when it exists. Without `clean`,
+                  the requirements are installed in the existing environment.
+    :param confirm: called with a description of each installation and removal,
+                    before it starts.
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
