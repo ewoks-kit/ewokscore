@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from ...requirements.environment import ENVIRONMENT_SUBDIRS
-from ...requirements.environment import Environment
+from ...requirements import find_environment
 
 _INTERPRETERS = [
     ("linux", Path("bin", "python")),
@@ -16,7 +15,7 @@ _INTERPRETERS = [
 """Interpreter locations inside an environment prefix, per platform."""
 
 
-@pytest.mark.parametrize("subdir", ENVIRONMENT_SUBDIRS)
+@pytest.mark.parametrize("subdir", ["", ".venv"])
 @pytest.mark.parametrize("platform, relative", _INTERPRETERS)
 def test_environment_layout(platform, relative, subdir, monkeypatch, tmp_path):
     """Every interpreter location is found in every environment layout."""
@@ -26,7 +25,7 @@ def test_environment_layout(platform, relative, subdir, monkeypatch, tmp_path):
     python.parent.mkdir(parents=True, exist_ok=True)
     python.touch()
 
-    environment = Environment.from_location(tmp_path)
+    environment = find_environment(tmp_path)
 
     assert environment.location == tmp_path
     assert environment.prefix == prefix
@@ -35,7 +34,7 @@ def test_environment_layout(platform, relative, subdir, monkeypatch, tmp_path):
 
 def test_no_environment(tmp_path):
     with pytest.raises(ValueError, match="No python environment found"):
-        Environment.from_location(tmp_path)
+        find_environment(tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -60,7 +59,7 @@ def test_pixi_environments(names, expected, monkeypatch, tmp_path, caplog):
 
     if expected is None:
         with pytest.raises(ValueError, match="Several pixi environments"):
-            Environment.from_location(tmp_path)
+            find_environment(tmp_path)
     else:
-        assert Environment.from_location(tmp_path).prefix == envs / expected
+        assert find_environment(tmp_path).prefix == envs / expected
         assert ("Several pixi environments" in caplog.text) == (len(names) > 1)

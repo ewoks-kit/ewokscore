@@ -8,6 +8,7 @@ from typing import Iterator
 
 import pytest
 
+from ...requirements import find_environment
 from ...requirements._utils.files import write_files
 from ...requirements._uv import UvManager
 from ...requirements.environment import Environment
@@ -66,7 +67,7 @@ def test_files_from_lock_only(monkeypatch, tmp_path):
 def test_project_environment(uv_environment):
     """The environment of a uv project is the `.venv` directory."""
     assert uv_environment.prefix == uv_environment.location / ".venv"
-    assert Environment.from_location(uv_environment.location) == uv_environment
+    assert find_environment(uv_environment.location) == uv_environment
 
 
 def test_is_active_uv_environment(uv_environment, monkeypatch):
