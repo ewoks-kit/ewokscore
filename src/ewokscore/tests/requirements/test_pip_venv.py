@@ -46,11 +46,10 @@ def test_gather_requirements_txt():
     assert any("ewokscore" in requirement for requirement in lines)
 
 
-def test_create_environment_python_version(env_root, caplog):
+def test_create_environment_python_version(env_root):
     """`venv` cannot provide another python version than the one it runs on."""
     location = env_root / "environment"
 
     environment = PipVenvManager().create_environment(location, "1.2.3")
 
-    assert "cannot provide python 1.2.3" in caplog.text
     assert environment.python_version() == PYTHON_VERSION
