@@ -192,6 +192,24 @@ def test_install_distributions(manager, manager_case, environment):
     assert_installed(environment, DISTRIBUTIONS)
 
 
+def test_install_distributions_other_python(manager, manager_case, environment):
+    """The distributions are installed for the python of the environment, also when
+    the requirements have another python version."""
+    if not environment.exists():
+        pytest.skip(f"{manager_case.NAME} creates the environment when it installs")
+    requirements = parse_requirements(
+        manager_requirements(
+            manager_case.NAME,
+            distributions=DISTRIBUTIONS,
+            python_version=f"{PYTHON_MINOR_VERSION}.999",
+        )
+    )
+
+    manager.install_distributions(requirements, environment)
+
+    assert_installed(environment, DISTRIBUTIONS)
+
+
 def test_install_nothing(manager, manager_case, tmp_path):
     """Nothing is installed so the environment is not needed."""
     requirements = parse_requirements(manager_requirements(manager_case.NAME))
@@ -245,6 +263,38 @@ def test_install_existing_environment(manager_case, env_root):
 
     assert marker.exists()
     assert_installed(environment, DISTRIBUTIONS)
+
+
+@pytest.mark.parametrize("other_python", [False, True])
+def test_install_existing_environment_other_python(
+    fast_manager, fast_manager_case, env_root, other_python, caplog
+):
+    """A warning is logged when the environment has another python version than
+    the requirements."""
+    location = fast_manager.environment_location("environment", env_root)
+    environment = fast_manager.create_environment(location)
+    if not environment.exists():
+        pytest.skip(
+            f"{fast_manager_case.NAME} creates the environment when it installs"
+        )
+    stored = environment.python_version()
+    if other_python:
+        stored = f"{PYTHON_MINOR_VERSION}.999"
+    requirements = parse_requirements(
+        manager_requirements(
+            fast_manager_case.NAME, distributions=DISTRIBUTIONS, python_version=stored
+        )
+    )
+
+    install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=env_root,
+        manager_name=fast_manager_case.NAME,
+        manager_command=fast_manager_case.command(),
+    )
+
+    assert (f"instead of python {stored}:" in caplog.text) == other_python
 
 
 def test_install_not_confirmed(fast_manager_case, env_root):
