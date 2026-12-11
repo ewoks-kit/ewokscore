@@ -163,12 +163,18 @@ def install_requirements(
     them. Otherwise, or when that installation fails, the python distributions of
     the requirements are installed.
 
+    :param requirements: the requirements to install.
     :param env_name: name of the environment. Without a name, the requirements are
                      installed in the current python environment.
     :param env_root: directory that contains the environment. Default:
                      `~/.ewoks/envs`.
-    :param native_dirs: without `env_root`, use the environment directory of the
-                        package manager instead of `~/.ewoks/envs`.
+    :param manager_name: package manager that installs the requirements. Default:
+                         the package manager that generated the requirements, when
+                         it is available.
+    :param manager_command: command that runs the package manager. Requires
+                            `manager_name`.
+    :param python_version: python version of the new environment. Default: the
+                           python version of the requirements.
     :param extra_distributions: PEP 508 specifiers to add when the environment does
                                 not have them. They can change installed versions
                                 when the files of the package manager allow it.
@@ -176,6 +182,8 @@ def install_requirements(
                   the requirements are installed in the existing environment.
     :param confirm: called with a description of each installation and removal,
                     before it starts.
+    :param native_dirs: without `env_root`, use the environment directory of the
+                        package manager instead of `~/.ewoks/envs`.
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
