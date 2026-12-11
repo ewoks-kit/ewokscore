@@ -282,3 +282,18 @@ def test_sub_graph_node_ids(graph_node):
     }
     taskgraph = load_graph(graph)
     assert list(taskgraph.graph.nodes) == ["x", (graph_node["id"], 0)]
+
+
+def test_sub_graph_attributes():
+    subgraph = {
+        "graph": {"id": "sub", "label": "sub", "requirements": ["numpy"]},
+        "nodes": [
+            {"id": "a", "task_type": "method", "task_identifier": "builtins.len"}
+        ],
+    }
+    graph = {
+        "graph": {"id": "test"},
+        "nodes": [{"id": "g", "task_type": "graph", "task_identifier": subgraph}],
+    }
+    taskgraph = load_graph(graph)
+    assert set(taskgraph.graph.graph) == {"id", "schema_version"}
