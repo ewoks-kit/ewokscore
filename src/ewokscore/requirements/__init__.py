@@ -25,6 +25,7 @@ from ._utils.detect import get_manager
 from ._utils.metadata import last_resort
 from ._utils.metadata.from_python import current_requirements
 from ._utils.metadata.models import BootstrapInfo
+from .environment import EWOKS_ENVIRONMENTS_ROOT
 from .environment import Environment
 
 logger = logging.getLogger(__file__)
@@ -154,10 +155,12 @@ def install_requirements(
     extra_distributions: Sequence[str] = tuple(),
     clean: bool = False,
     confirm: Optional[Callable[[str], None]] = None,
+    native_dirs: bool = False,
 ) -> Environment:
     """Install workflow requirements in a python environment named `env_name`,
-    created inside `env_root` or inside the root directory of the package manager,
-    or in the current python environment when no name is provided. An environment
+    created inside `env_root`, inside `~/.ewoks/envs` or, with `native_dirs`,
+    inside the environment directory of the package manager, or in the current
+    python environment when no name is provided. An environment
     that already exists is installed in, or removed first when `clean`.
     The files of the package manager are installed when the requirements provide
     them, the installed python distributions otherwise or when that installation
@@ -195,6 +198,8 @@ def install_requirements(
         environment = Environment.current()
         destination = "the current python environment"
     else:
+        if not env_root and not native_dirs:
+            env_root = EWOKS_ENVIRONMENTS_ROOT
         location = manager.environment_location(env_name, env_root)
         if python_version is None:
             python_version = requirements.python.version or None

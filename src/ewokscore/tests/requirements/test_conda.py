@@ -1,13 +1,13 @@
 """Tests specific to the conda package manager."""
 
 import sys
+from pathlib import Path
 
 import pytest
 
 from ...requirements._conda import CondaManager
 from ...requirements._conda import _environment_yml
 from ...requirements._utils.conda_channel import python_specifier
-from ...requirements.environment import EWOKS_ENVIRONMENTS_ROOT
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
 
@@ -75,14 +75,14 @@ def test_environments_root():
     root = manager.environments_root()
 
     assert root.is_absolute()
-    assert root != EWOKS_ENVIRONMENTS_ROOT
+    assert root != Path.cwd()
 
 
 def test_environments_root_not_available(caplog):
     """Named environments when conda cannot provide its environment directory."""
     manager = CondaManager("conda-does-not-exist")
 
-    assert manager.environments_root() == EWOKS_ENVIRONMENTS_ROOT
+    assert manager.environments_root() == Path.cwd()
 
     assert "Cannot determine where conda creates environments" in caplog.text
 

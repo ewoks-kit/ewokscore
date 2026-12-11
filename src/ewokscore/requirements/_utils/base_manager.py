@@ -15,7 +15,6 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_serializer
 
-from ..environment import EWOKS_ENVIRONMENTS_ROOT
 from ..environment import Environment
 from . import process
 from .metadata import models
@@ -222,13 +221,10 @@ class BaseManager:
         return Path(root or self.environments_root()).expanduser() / name
 
     def environments_root(self) -> Path:
-        f"""Root directory in which the package manager creates named environments.
-
-        Package managers venv, uv and pixi allow the environment location to be
-        specified. For those managers the default location of named environments
-        is `{EWOKS_ENVIRONMENTS_ROOT}`.
+        """Root directory in which the package manager creates named environments:
+        the current directory for package managers that do not have one.
         """
-        return EWOKS_ENVIRONMENTS_ROOT
+        return Path.cwd()
 
     @abstractmethod
     def create_environment(

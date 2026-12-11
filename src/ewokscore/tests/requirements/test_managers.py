@@ -16,6 +16,7 @@ from ...requirements._utils.detect import get_in_place_installer
 from ...requirements._utils.detect import get_manager
 from ...requirements._utils.metadata import models
 from ...requirements._utils.parse import parse_requirements
+from ...requirements.environment import EWOKS_ENVIRONMENTS_ROOT
 from ...requirements.environment import Environment
 from .managers import ManagerCase
 from .utils import DISTRIBUTIONS
@@ -279,6 +280,33 @@ def test_install_without_name(fast_manager_case):
 
     with pytest.raises(ValueError, match="requires an environment name"):
         install_requirements(requirements, clean=True)
+
+
+@pytest.mark.parametrize("native_dirs", [False, True])
+def test_install_location(fast_manager_case, native_dirs):
+    """Named environments are created in ~/.ewoks/envs or, with `native_dirs`,
+    where the package manager creates them."""
+    if native_dirs:
+        root = fast_manager_case.manager().environments_root()
+    else:
+        root = EWOKS_ENVIRONMENTS_ROOT.expanduser()
+    confirmations = []
+
+    def confirm(description: str) -> None:
+        confirmations.append(description)
+        raise _Abort()
+
+    with pytest.raises(_Abort):
+        install_requirements(
+            _requirements(fast_manager_case, native=False),
+            env_name="environment",
+            manager_name=fast_manager_case.NAME,
+            manager_command=fast_manager_case.command(),
+            confirm=confirm,
+            native_dirs=native_dirs,
+        )
+
+    assert f"'{root / 'environment'}'" in confirmations[0]
 
 
 def test_environment_location(manager, tmp_path):
