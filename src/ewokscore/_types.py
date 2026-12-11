@@ -68,3 +68,6 @@ NodeIdType = TypeAliasType(
 
 JsonNodeIdType = Union[str, int, List["JsonNodeIdType"]]
 """The JSON form of `NodeIdType`: a tuple is a list."""
+
+# A string is the name of an input. An integer is the position of a positional input.
+InputName = Union[NonEmptyStr, Annotated[int, Field(ge=0)]]
