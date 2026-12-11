@@ -220,6 +220,11 @@ class BaseManager:
         """
         return environment
 
+    def installed_environment(self, environment: Environment) -> Environment:
+        """The environment after an installation in it. Package managers that
+        decide where the prefix is only when they install override this."""
+        return environment
+
     def environment_location(
         self, name: str, root: Optional[Union[str, Path]] = None
     ) -> Path:
