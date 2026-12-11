@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   their target can only run after their source (ewoksppf#23).
 - `GraphAnalysis.link_is_required`: a node that an error handler can trigger no longer waits for
   the branch of the failed node.
+- `load_graph` no longer fails with `RecursionError` on a cycle of links that are not conditional and
+  do not have the `required` attribute.
 
 ## [5.1.0rc9] - 2026-11-22
 

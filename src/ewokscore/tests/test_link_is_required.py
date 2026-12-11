@@ -1,3 +1,5 @@
+import pytest
+
 from ..graph import load_graph
 
 
@@ -232,3 +234,23 @@ def test_graph_link_is_required_errors():
         "merge", "end_always"
     )  # TODO: this should be True because branches merge again
     assert taskgraph.analysis.link_is_required("on_error2", "end_on_error")
+
+
+@pytest.mark.parametrize(
+    "links",
+    [
+        [("a", "a")],
+        [("a", "b"), ("b", "a")],
+        [("a", "b"), ("b", "a"), ("b", "c")],
+    ],
+)
+def test_graph_link_is_required_cycle(links):
+    nodes = [
+        {"id": node_id, "task_type": "method", "task_identifier": "dummy"}
+        for node_id in ("a", "b", "c")
+    ]
+    links = [{"source": source, "target": target} for source, target in links]
+    taskgraph = load_graph({"graph": {"id": "test"}, "nodes": nodes, "links": links})
+
+    for link in links:
+        assert taskgraph.analysis.link_is_required(link["source"], link["target"])
