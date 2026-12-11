@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
+- The label of a node with the integer id `12` is `12`, not `1:2`.
 
 ## [5.1.0rc9] - 2026-11-22
 

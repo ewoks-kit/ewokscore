@@ -3,7 +3,7 @@ from typing import Set
 
 import networkx
 
-from ..node import NodeIdType
+from .._types import NodeIdType
 from .analysis import node_pure_descendants
 
 

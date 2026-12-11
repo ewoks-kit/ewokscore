@@ -7,8 +7,8 @@ from typing import Set
 
 import networkx
 
+from .._types import NodeIdType
 from ..inittask import get_task_class
-from ..node import NodeIdType
 
 
 def graph_is_cyclic(graph: networkx.DiGraph) -> bool:

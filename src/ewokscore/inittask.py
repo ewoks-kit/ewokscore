@@ -6,9 +6,9 @@ from typing import Tuple
 from ewoksutils.import_utils import import_method
 from ewoksutils.import_utils import import_qualname
 
+from ._types import NodeIdType
 from .dynamictask import get_dynamically_task_class
 from .methodtask import MethodExecutorTask
-from .node import NodeIdType
 from .node import get_node_label
 from .notebooktask import NotebookExecutorTask
 from .ppftasks import PpfMethodExecutorTask

@@ -8,9 +8,9 @@ from typing import Union
 import networkx
 
 from ... import events
+from ..._types import NodeIdType
 from ...inittask import add_dynamic_inputs
 from ...inittask import instantiate_task as _instantiate_task
-from ...node import NodeIdType
 from ...task import Task
 from .. import analysis
 from .. import graph_io

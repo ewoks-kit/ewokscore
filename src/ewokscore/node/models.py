@@ -2,12 +2,9 @@ from dataclasses import dataclass
 from typing import Any
 from typing import List
 from typing import Optional
-from typing import Union
 
+from .._types import NodeIdType
 from ..missing_data import is_missing_data
-
-NodeIdType = Union[str, int, tuple]
-JsonNodeIdType = Union[int, str, list]
 
 
 class EwoksTaskTypeError(TypeError):
