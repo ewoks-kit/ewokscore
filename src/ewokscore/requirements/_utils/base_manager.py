@@ -223,6 +223,9 @@ class BaseManager:
     def environments_root(self) -> Path:
         """Root directory in which the package manager creates named environments:
         the current directory for package managers that do not have one.
+
+        A named environment is an environment that you give by its name instead of
+        its path, like `conda create -n <name>`. Its path is `<root>/<name>`.
         """
         return Path.cwd()
 
