@@ -182,8 +182,9 @@ def install_requirements(
                   the requirements are installed in the existing environment.
     :param confirm: called with a description of each installation and removal,
                     before it starts.
-    :param native_dirs: without `env_root`, use the environment directory of the
-                        package manager instead of `~/.ewoks/envs`.
+    :param native_dirs: use the environment directory of the package manager
+                        instead of `~/.ewoks/envs`. Ignored when `env_root` is
+                        given.
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
@@ -212,8 +213,11 @@ def install_requirements(
         environment = Environment.current()
         destination = "the current python environment"
     else:
-        if not env_root and not native_dirs:
-            env_root = EWOKS_ENVIRONMENTS_ROOT
+        if not env_root:
+            if not native_dirs:
+                env_root = EWOKS_ENVIRONMENTS_ROOT
+        elif native_dirs:
+            logger.warning("'native_dirs' is ignored because 'env_root' is given")
         location = manager.environment_location(env_name, env_root)
         if python_version is None:
             python_version = requirements.python.version or None

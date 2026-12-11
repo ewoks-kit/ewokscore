@@ -282,13 +282,21 @@ def test_install_without_name(fast_manager_case):
         install_requirements(requirements, clean=True)
 
 
-@pytest.mark.parametrize("native_dirs", [False, True])
-def test_install_location(fast_manager_case, native_dirs):
-    """Named environments are created in ~/.ewoks/envs or, with `native_dirs`,
-    where the package manager creates them."""
-    if native_dirs:
+@pytest.mark.parametrize(
+    "native_dirs,with_env_root", [(False, False), (True, False), (True, True)]
+)
+def test_install_location(
+    fast_manager_case, native_dirs, with_env_root, tmp_path, caplog
+):
+    """Named environments are created in `env_root`, in ~/.ewoks/envs or, with
+    `native_dirs`, where the package manager creates them."""
+    if with_env_root:
+        root = env_root = tmp_path
+    elif native_dirs:
+        env_root = None
         root = fast_manager_case.manager().environments_root()
     else:
+        env_root = None
         root = EWOKS_ENVIRONMENTS_ROOT.expanduser()
     confirmations = []
 
@@ -300,6 +308,7 @@ def test_install_location(fast_manager_case, native_dirs):
         install_requirements(
             _requirements(fast_manager_case, native=False),
             env_name="environment",
+            env_root=env_root,
             manager_name=fast_manager_case.NAME,
             manager_command=fast_manager_case.command(),
             confirm=confirm,
@@ -307,6 +316,7 @@ def test_install_location(fast_manager_case, native_dirs):
         )
 
     assert f"'{root / 'environment'}'" in confirmations[0]
+    assert ("'native_dirs' is ignored" in caplog.text) == with_env_root
 
 
 def test_environment_location(manager, tmp_path):
