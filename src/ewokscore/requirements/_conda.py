@@ -17,6 +17,7 @@ from typing import Tuple
 from pydantic import Field
 
 from ._utils import conda_channel
+from ._utils import pip_config
 from ._utils import requirements_txt
 from ._utils.base_manager import BaseManager
 from ._utils.base_manager import BaseManagerInfo
@@ -136,6 +137,12 @@ class CondaManager(BaseManager):
     def _install_files(
         self, files: Mapping[str, str], environment: Environment
     ) -> None:
+        # pip installs the `pip` section of the environment file in the environment
+        try:
+            pip_env = pip_config.install_env(environment.python)
+        except RuntimeError:
+            # No pip yet: the environment file installs it
+            pip_env = {"PIP_USER": "0"}
         with temporary_files(files) as directory:
             self._check_call(
                 "env",
@@ -145,6 +152,7 @@ class CondaManager(BaseManager):
                 environment.location,
                 "--file",
                 directory / _ENVIRONMENT_FILENAME,
+                extra_env=pip_env,
             )
 
     def _add_distributions(
