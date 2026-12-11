@@ -6,12 +6,16 @@ from pathlib import Path
 
 import pytest
 
+from ...requirements import install_requirements
 from ...requirements._poetry import PoetryManager
 from ...requirements._poetry import _pyproject
 from ...requirements._utils.files import write_files
+from ...requirements._utils.parse import parse_requirements
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
+from .utils import assert_installed
+from .utils import manager_requirements
 
 
 def test_pyproject():
@@ -109,3 +113,22 @@ def test_environments_root_not_available(caplog):
     assert manager.environments_root() == Path.cwd()
 
     assert "Cannot determine where poetry creates environments" in caplog.text
+
+
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+def test_install_without_virtualenv_creation(monkeypatch, tmp_path):
+    """The workflow gets its own environment, also when the poetry configuration
+    says to use the current environment."""
+    monkeypatch.setenv("POETRY_VIRTUALENVS_CREATE", "false")
+    requirements = parse_requirements(
+        manager_requirements(
+            "poetry", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+    environment = install_requirements(
+        requirements, env_name="environment", env_root=tmp_path, manager_name="poetry"
+    )
+
+    assert environment.prefix == tmp_path / "environment" / ".venv"
+    assert_installed(environment, DISTRIBUTIONS)
