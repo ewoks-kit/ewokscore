@@ -14,8 +14,7 @@ from ._utils import process
 logger = logging.getLogger(__name__)
 
 EWOKS_ENVIRONMENTS_ROOT = Path("~", ".ewoks", "envs")
-"""Root directory of named environments for package managers that do not create
-them in a directory of their own."""
+"""Default root directory of named environments."""
 
 ENVIRONMENT_SUBDIRS: Tuple[str, ...] = (
     "",  # environment prefix, for example created by `python -m venv`

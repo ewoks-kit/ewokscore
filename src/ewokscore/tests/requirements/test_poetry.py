@@ -2,13 +2,13 @@
 
 import sys
 import venv
+from pathlib import Path
 
 import pytest
 
 from ...requirements._poetry import PoetryManager
 from ...requirements._poetry import _pyproject
 from ...requirements._utils.files import write_files
-from ...requirements.environment import EWOKS_ENVIRONMENTS_ROOT
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
@@ -106,6 +106,6 @@ def test_environments_root_not_available(caplog):
     """Named environments when poetry cannot provide its environment directory."""
     manager = PoetryManager("poetry-does-not-exist")
 
-    assert manager.environments_root() == EWOKS_ENVIRONMENTS_ROOT
+    assert manager.environments_root() == Path.cwd()
 
     assert "Cannot determine where poetry creates environments" in caplog.text

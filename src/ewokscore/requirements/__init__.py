@@ -25,6 +25,7 @@ from ._utils.detect import get_manager
 from ._utils.metadata import last_resort
 from ._utils.metadata.from_python import current_requirements
 from ._utils.metadata.models import BootstrapInfo
+from .environment import EWOKS_ENVIRONMENTS_ROOT
 from .environment import Environment
 
 logger = logging.getLogger(__file__)
@@ -154,19 +155,36 @@ def install_requirements(
     extra_distributions: Sequence[str] = tuple(),
     clean: bool = False,
     confirm: Optional[Callable[[str], None]] = None,
+    native_dirs: bool = False,
 ) -> Environment:
-    """Install workflow requirements in a python environment named `env_name`,
-    created inside `env_root` or inside the root directory of the package manager,
-    or in the current python environment when no name is provided. An environment
-    that already exists is installed in, or removed first when `clean`.
-    The files of the package manager are installed when the requirements provide
-    them, the installed python distributions otherwise or when that installation
-    failed. `extra_distributions`, PEP 508 specifiers, are added when the environment
-    does not have them, which can change installed versions when the files of the
-    package manager allow it.
-    `confirm` is called with a description of an installation or a removal before
-    it starts.
+    """Install workflow requirements in a python environment.
 
+    The files of the package manager are installed when the requirements contain
+    them. Otherwise, or when that installation fails, the python distributions of
+    the requirements are installed.
+
+    :param requirements: the requirements to install.
+    :param env_name: name of the environment. Without a name, the requirements are
+                     installed in the current python environment.
+    :param env_root: directory that contains the environment. Default:
+                     `~/.ewoks/envs`.
+    :param manager_name: package manager that installs the requirements. Default:
+                         the package manager that generated the requirements, when
+                         it is available.
+    :param manager_command: command that runs the package manager. Requires
+                            `manager_name`.
+    :param python_version: python version of the new environment. Default: the
+                           python version of the requirements.
+    :param extra_distributions: PEP 508 specifiers to add when the environment does
+                                not have them. They can change installed versions
+                                when the files of the package manager allow it.
+    :param clean: remove the environment first when it exists. Without `clean`,
+                  the requirements are installed in the existing environment.
+    :param confirm: called with a description of each installation and removal,
+                    before it starts.
+    :param native_dirs: use the environment directory of the package manager
+                        instead of `~/.ewoks/envs`. Ignored when `env_root` is
+                        given.
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
@@ -195,6 +213,11 @@ def install_requirements(
         environment = Environment.current()
         destination = "the current python environment"
     else:
+        if not env_root:
+            if not native_dirs:
+                env_root = EWOKS_ENVIRONMENTS_ROOT
+        elif native_dirs:
+            logger.warning("'native_dirs' is ignored because 'env_root' is given")
         location = manager.environment_location(env_name, env_root)
         if python_version is None:
             python_version = requirements.python.version or None

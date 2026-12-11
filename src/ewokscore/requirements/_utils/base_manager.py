@@ -15,7 +15,6 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import model_serializer
 
-from ..environment import EWOKS_ENVIRONMENTS_ROOT
 from ..environment import Environment
 from . import process
 from .metadata import models
@@ -222,13 +221,13 @@ class BaseManager:
         return Path(root or self.environments_root()).expanduser() / name
 
     def environments_root(self) -> Path:
-        f"""Root directory in which the package manager creates named environments.
+        """Root directory in which the package manager creates named environments:
+        the current directory for package managers that do not have one.
 
-        Package managers venv, uv and pixi allow the environment location to be
-        specified. For those managers the default location of named environments
-        is `{EWOKS_ENVIRONMENTS_ROOT}`.
+        A named environment is an environment that you give by its name instead of
+        its path, like `conda create -n <name>`. Its path is `<root>/<name>`.
         """
-        return EWOKS_ENVIRONMENTS_ROOT
+        return Path.cwd()
 
     @abstractmethod
     def create_environment(
