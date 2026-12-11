@@ -7,15 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Add the `yaml_string` workflow representation.
-
-### Changed
-
-- Workflow requirements of an unknown package manager are accepted: their python distributions are installed.
-
-## [5.1.0rc9] - 2026-11-22
+## [5.1.0rc10] - 2026-12-11
 
 ### Added
 
@@ -29,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `RedisEwoksEventHandler`: add `disconnect_on_error` and `timeout` argument.
 - `Sqlite3EwoksEventHandler`: add `retry_period` argument (see `ewoksutils.logging_utils.sqlite3.Sqlite3Handler`).
 - New util `node.node_signature` to retrieve the inputs and outputs of a single node
+- Add the `yaml_string` workflow representation.
 
 ### Deprecated
 
@@ -38,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Log and emit a warning when merged workflow outputs have name collisions.
+- Workflow requirements of an unknown package manager are accepted: their python distributions are installed.
 
 ### Fixed
 
@@ -457,8 +451,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `execute_graph` for naive task scheduling in a single thread.
 - Execution events based on python's logging facility.
 
-[unreleased]: https://github.com/ewoks-kit/ewokscore/compare/v5.1.0rc9...HEAD
-[5.1.0rc9]: https://github.com/ewoks-kit/ewokscore/compare/v5.0.0...v5.1.0rc9
+[unreleased]: https://github.com/ewoks-kit/ewokscore/compare/v5.1.0rc10...HEAD
+[5.1.0rc10]: https://github.com/ewoks-kit/ewokscore/compare/v5.0.0...v5.1.0rc10
 [5.0.0]: https://github.com/ewoks-kit/ewokscore/compare/v4.0.2...v5.0.0
 [4.0.2]: https://github.com/ewoks-kit/ewokscore/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/ewoks-kit/ewokscore/compare/v4.0.0...v4.0.1
