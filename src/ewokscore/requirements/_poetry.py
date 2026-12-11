@@ -240,11 +240,14 @@ def _version_tuple(version: str) -> Tuple[int, ...]:
 def _python_env(python: Union[str, Path]) -> Dict[str, Optional[str]]:
     """Poetry searches `PATH` for a python interpreter, which is not necessarily
     a working one. Make sure it finds this interpreter first. The environment of
-    a project is the `.venv` directory inside it.
+    a project is the `.venv` directory inside it. Poetry always creates it, also
+    when its configuration says to use the current environment
+    (`virtualenvs.create = false`).
     """
     path = os.environ.get("PATH", "")
     return {
         "PATH": os.pathsep.join([str(Path(python).parent), path]),
+        "POETRY_VIRTUALENVS_CREATE": "true",
         "POETRY_VIRTUALENVS_IN_PROJECT": "true",
         # Poetry uses an active virtual or conda environment, for example the one
         # of `poetry run`, instead of the environment of the project
