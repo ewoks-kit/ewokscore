@@ -233,11 +233,22 @@ class BaseManager:
     def create_environment(
         self, location: Path, python_version: Optional[str] = None
     ) -> Environment:
-        """Create an empty python environment.
+        """Create an empty python environment at this location. The prefix is the
+        location or a directory inside it.
 
         :raises RuntimeError: creation failed
         """
         pass
+
+    def create_native_environment(
+        self, location: Path, python_version: Optional[str] = None
+    ) -> Environment:
+        """Create an empty python environment at this location. The package manager
+        decides where the prefix is, which can be outside the location.
+
+        :raises RuntimeError: creation failed
+        """
+        return self.create_environment(location, python_version)
 
     def is_native(
         self, requirements: BaseRequirements, environment: Environment
