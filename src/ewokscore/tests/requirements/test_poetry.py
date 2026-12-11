@@ -7,13 +7,17 @@ from pathlib import Path
 
 import pytest
 
+from ...requirements import install_requirements
 from ...requirements._poetry import PoetryManager
 from ...requirements._poetry import _pyproject
 from ...requirements._utils.files import write_files
+from ...requirements._utils.parse import parse_requirements
 from ...requirements.environment import Environment
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
+from .utils import assert_installed
+from .utils import manager_requirements
 
 
 def test_pyproject():
@@ -111,3 +115,32 @@ def test_create_environment_location(native_dirs, tmp_path):
         environment = PoetryManager().create_environment(location)
         assert environment.prefix == location / ".venv"
     assert Environment.from_location(location) == environment
+
+
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+@pytest.mark.parametrize("native_dirs", [False, True])
+def test_install_without_virtualenv_creation(native_dirs, monkeypatch, tmp_path):
+    """The workflow gets its own environment, also when the poetry configuration
+    says to use the current environment."""
+    monkeypatch.setenv("POETRY_VIRTUALENVS_CREATE", "false")
+    monkeypatch.chdir(tmp_path)
+    requirements = parse_requirements(
+        manager_requirements(
+            "poetry", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=None if native_dirs else tmp_path,
+        manager_name="poetry",
+        native_dirs=native_dirs,
+    )
+
+    if native_dirs:
+        virtualenvs = Path(os.environ["POETRY_VIRTUALENVS_PATH"])
+        assert environment.prefix.parent == virtualenvs
+    else:
+        assert environment.prefix == tmp_path / "environment" / ".venv"
+    assert_installed(environment, DISTRIBUTIONS)

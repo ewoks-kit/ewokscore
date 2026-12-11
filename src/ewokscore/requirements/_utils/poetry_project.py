@@ -60,6 +60,8 @@ def python_env(
         # process. Poetry would use that instead of the project's, so remove them.
         "VIRTUAL_ENV": None,
         "CONDA_PREFIX": None,
+        # Without it, poetry installs in the current environment or the system python
+        "POETRY_VIRTUALENVS_CREATE": "true",
     }
     if in_project:
         env["POETRY_VIRTUALENVS_IN_PROJECT"] = "true"
