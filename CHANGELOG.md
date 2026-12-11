@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add the `yaml_string` workflow representation.
+- `EwoksGraph` accepts workflows of older schema versions.
+
+### Removed
+
+- `ewokscore.graph.schema.update_graph_schema`.
 
 ### Changed
 

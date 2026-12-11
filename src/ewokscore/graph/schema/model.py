@@ -29,6 +29,7 @@ from ..._types import NodeIdType
 from ..._types import NonEmptyStr
 from ...requirements._utils._supported import Requirements
 from . import LATEST_VERSION
+from . import upgrade_workflow
 from .parameter_schema import EwoksParameterSchema
 
 
@@ -218,6 +219,14 @@ class EwoksGraph(BaseModel):
                 f"Node alias {alias.id!r}",
             )
         return self
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade(cls, data: Any) -> Any:
+        """Convert a workflow of an older schema version to the latest one."""
+        if isinstance(data, dict) and isinstance(data.get("graph"), dict):
+            return upgrade_workflow(data)
+        return data
 
 
 def _check_node_reference(

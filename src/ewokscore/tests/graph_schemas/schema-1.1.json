@@ -1,0 +1,787 @@
+{
+  "$defs": {
+    "EwoksCondition": {
+      "properties": {
+        "source_output": {
+          "title": "Source Output",
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "value": {
+          "not": {
+            "type": [
+              "array",
+              "object"
+            ]
+          },
+          "title": "Value"
+        }
+      },
+      "required": [
+        "source_output",
+        "value"
+      ],
+      "title": "EwoksCondition",
+      "type": "object"
+    },
+    "EwoksDataMapping": {
+      "properties": {
+        "source_output": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Output"
+        },
+        "target_input": {
+          "title": "Target Input",
+          "type": [
+            "string",
+            "integer"
+          ]
+        }
+      },
+      "required": [
+        "target_input"
+      ],
+      "title": "EwoksDataMapping",
+      "type": "object"
+    },
+    "EwoksGraphAttributes": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "input_nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksNodeAlias"
+          },
+          "title": "Input Nodes",
+          "type": "array"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "output_nodes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksNodeAlias"
+          },
+          "title": "Output Nodes",
+          "type": "array"
+        },
+        "requirements": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirements",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "1.1",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "EwoksGraphAttributes",
+      "type": "object"
+    },
+    "EwoksInput": {
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Name"
+        },
+        "value": {
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "EwoksInput",
+      "type": "object"
+    },
+    "EwoksLink": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "map_all_data": {
+                  "const": false
+                }
+              }
+            },
+            {
+              "properties": {
+                "data_mapping": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "on_error": {
+                  "const": false
+                }
+              }
+            },
+            {
+              "properties": {
+                "conditions": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksCondition"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "data_mapping": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksDataMapping"
+          },
+          "title": "Data Mapping",
+          "type": "array"
+        },
+        "map_all_data": {
+          "default": false,
+          "title": "Map All Data",
+          "type": "boolean"
+        },
+        "on_error": {
+          "default": false,
+          "title": "On Error",
+          "type": "boolean"
+        },
+        "required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Required"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "sub_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Source"
+        },
+        "sub_target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Target"
+        },
+        "sub_target_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksNodeAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "EwoksLink",
+      "type": "object"
+    },
+    "EwoksLinkAttributes": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "map_all_data": {
+                  "const": false
+                }
+              }
+            },
+            {
+              "properties": {
+                "data_mapping": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "properties": {
+                "on_error": {
+                  "const": false
+                }
+              }
+            },
+            {
+              "properties": {
+                "conditions": {
+                  "maxItems": 0
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "conditions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksCondition"
+          },
+          "title": "Conditions",
+          "type": "array"
+        },
+        "data_mapping": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EwoksDataMapping"
+          },
+          "title": "Data Mapping",
+          "type": "array"
+        },
+        "map_all_data": {
+          "default": false,
+          "title": "Map All Data",
+          "type": "boolean"
+        },
+        "on_error": {
+          "default": false,
+          "title": "On Error",
+          "type": "boolean"
+        },
+        "required": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Required"
+        }
+      },
+      "title": "EwoksLinkAttributes",
+      "type": "object"
+    },
+    "EwoksNodeAlias": {
+      "properties": {
+        "conditions_else_value": {
+          "default": null,
+          "not": {
+            "type": [
+              "array",
+              "object"
+            ]
+          },
+          "title": "Conditions Else Value"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "link_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLinkAttributes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "node": {
+          "title": "Node",
+          "type": "string"
+        },
+        "sub_node": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sub Node"
+        }
+      },
+      "required": [
+        "id",
+        "node"
+      ],
+      "title": "EwoksNodeAlias",
+      "type": "object"
+    },
+    "EwoksNodeAttributes": {
+      "properties": {
+        "conditions_else_value": {
+          "default": null,
+          "not": {
+            "type": [
+              "array",
+              "object"
+            ]
+          },
+          "title": "Conditions Else Value"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        }
+      },
+      "title": "EwoksNodeAttributes",
+      "type": "object"
+    },
+    "EwoksTaskNode": {
+      "properties": {
+        "conditions_else_value": {
+          "default": null,
+          "not": {
+            "type": [
+              "array",
+              "object"
+            ]
+          },
+          "title": "Conditions Else Value"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "task_identifier": {
+          "title": "Task Identifier",
+          "type": "string"
+        },
+        "task_type": {
+          "enum": [
+            "class",
+            "method",
+            "graph",
+            "ppfmethod",
+            "script",
+            "notebook"
+          ],
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "task_type",
+        "task_identifier"
+      ],
+      "title": "EwoksTaskNode",
+      "type": "object"
+    },
+    "GeneratedNode": {
+      "properties": {
+        "conditions_else_value": {
+          "default": null,
+          "not": {
+            "type": [
+              "array",
+              "object"
+            ]
+          },
+          "title": "Conditions Else Value"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "task_generator": {
+          "title": "Task Generator",
+          "type": "string"
+        },
+        "task_type": {
+          "const": "generated",
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "task_type",
+        "task_generator"
+      ],
+      "title": "GeneratedNode",
+      "type": "object"
+    },
+    "PpfPortNode": {
+      "properties": {
+        "conditions_else_value": {
+          "default": null,
+          "not": {
+            "type": [
+              "array",
+              "object"
+            ]
+          },
+          "title": "Conditions Else Value"
+        },
+        "default_error_attributes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EwoksLink"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "default_error_node": {
+          "default": false,
+          "title": "Default Error Node",
+          "type": "boolean"
+        },
+        "default_inputs": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/EwoksInput"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Inputs"
+        },
+        "force_start_node": {
+          "default": false,
+          "title": "Force Start Node",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "task_type": {
+          "const": "ppfport",
+          "title": "Task Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "task_type"
+      ],
+      "title": "PpfPortNode",
+      "type": "object"
+    }
+  },
+  "description": "Written by hand: schema 1.1 has no model. Copy of schema-1.2.json without the fields that schema 1.2 added (cache_if_optional).",
+  "properties": {
+    "graph": {
+      "$ref": "#/$defs/EwoksGraphAttributes"
+    },
+    "links": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EwoksLink"
+      },
+      "title": "Links",
+      "type": "array"
+    },
+    "nodes": {
+      "default": [],
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "class": "#/$defs/EwoksTaskNode",
+            "generated": "#/$defs/GeneratedNode",
+            "graph": "#/$defs/EwoksTaskNode",
+            "method": "#/$defs/EwoksTaskNode",
+            "notebook": "#/$defs/EwoksTaskNode",
+            "ppfmethod": "#/$defs/EwoksTaskNode",
+            "ppfport": "#/$defs/PpfPortNode",
+            "script": "#/$defs/EwoksTaskNode"
+          },
+          "propertyName": "task_type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/EwoksTaskNode"
+          },
+          {
+            "$ref": "#/$defs/GeneratedNode"
+          },
+          {
+            "$ref": "#/$defs/PpfPortNode"
+          }
+        ]
+      },
+      "title": "Nodes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "graph"
+  ],
+  "title": "EwoksGraph",
+  "type": "object"
+}
