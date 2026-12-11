@@ -9,6 +9,7 @@ from typing import Optional
 from typing import Tuple
 from typing import Union
 
+from ._utils import poetry_project
 from ._utils import process
 
 logger = logging.getLogger(__name__)
@@ -24,10 +25,16 @@ ENVIRONMENT_SUBDIRS: Tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class Environment:
-    """Python environment a package manager creates, installs into and runs."""
+    """Python environment a package manager creates, installs into and runs.
+
+    It has a location and a prefix. The prefix is the location or a directory
+    inside it, except for poetry: poetry can keep the prefix of a project outside
+    the project, in `virtualenvs.path`.
+    """
 
     location: Path
-    """Directory provided by the user: an environment prefix or a project."""
+    """Directory provided by the user: an environment prefix, a project or a
+    workspace."""
 
     python: Path
     """Python interpreter of the environment."""
@@ -39,15 +46,21 @@ class Environment:
 
     @classmethod
     def at_location(cls, location: Union[str, Path], subdir: str = "") -> "Environment":
-        """Environment with a prefix at a fixed position inside the location."""
+        """Environment with the prefix `<location>/<subdir>`."""
         location = Path(os.path.abspath(location))
         prefix = location / subdir if subdir else location
         return cls(location=location, python=python_executable(prefix))
 
     @classmethod
     def from_location(cls, location: Union[str, Path]) -> "Environment":
-        """Environment found inside the location. A pixi workspace provides its only
-        environment, or its default environment when it has several.
+        """Environment at this location. The prefix is the first one found:
+
+        - the location itself;
+        - the `.venv` directory of the location;
+        - the only environment of a pixi workspace, or its default environment when
+          it has several;
+        - the environment that poetry created for the project, which can be outside
+          the location (`virtualenvs.path`).
 
         :raises ValueError: no python interpreter found or several pixi environments
                             without a default one
@@ -82,12 +95,17 @@ class Environment:
                 f"{env_message}\nRerun with the path of one of them in --env, {example}"
             )
 
+        python = poetry_project.project_python(location)
+        if python is not None:
+            return cls(location=Path(os.path.abspath(location)), python=python)
+
         raise ValueError(f"No python environment found in '{location}'")
 
     @property
     def prefix(self) -> Path:
-        """Environment prefix, which is the location itself unless the package
-        manager creates the environment inside the location.
+        """Directory of the python interpreter and the installed distributions: the
+        location, a directory inside it (for example `.venv`) or, for poetry, a
+        directory outside it.
         """
         directory = self.python.parent
         if directory.name in ("bin", "Scripts"):

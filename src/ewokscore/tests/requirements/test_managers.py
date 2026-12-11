@@ -319,6 +319,29 @@ def test_install_location(
     assert ("'native_dirs' is ignored" in caplog.text) == with_env_root
 
 
+def test_clean_native_dirs(fast_manager_case, tmp_path, monkeypatch):
+    """`clean=True` with `native_dirs=True` removes the location (`./environment`)
+    and the python environment, then creates them again. The python environment is
+    inside the location, except for poetry: the location is the project and the
+    python environment is in `virtualenvs.path`."""
+    monkeypatch.chdir(tmp_path)
+    arguments = dict(
+        env_name="environment",
+        manager_name=fast_manager_case.NAME,
+        manager_command=fast_manager_case.command(),
+        native_dirs=True,
+    )
+    requirements = _requirements(fast_manager_case, native=False)
+    environment = install_requirements(requirements, **arguments)
+    marker = environment.prefix / "marker"
+    marker.touch()
+
+    environment = install_requirements(requirements, clean=True, **arguments)
+
+    assert environment.exists()
+    assert not marker.exists()
+
+
 def test_environment_location(manager, tmp_path):
     """The package manager provides the location of a named environment."""
     default = manager.environment_location("myenv")

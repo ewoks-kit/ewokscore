@@ -166,8 +166,8 @@ def install_requirements(
     :param requirements: the requirements to install.
     :param env_name: name of the environment. Without a name, the requirements are
                      installed in the current python environment.
-    :param env_root: directory that contains the environment. Default:
-                     `~/.ewoks/envs`.
+    :param env_root: the location of the environment is `<env_root>/<env_name>`.
+                     Default: `~/.ewoks/envs`.
     :param manager_name: package manager that installs the requirements. Default:
                          the package manager that generated the requirements, when
                          it is available.
@@ -178,13 +178,14 @@ def install_requirements(
     :param extra_distributions: PEP 508 specifiers to add when the environment does
                                 not have them. They can change installed versions
                                 when the files of the package manager allow it.
-    :param clean: remove the environment first when it exists. Without `clean`,
-                  the requirements are installed in the existing environment.
+    :param clean: remove the environment (its location and prefix) first when it
+                  exists. Without `clean`, the requirements are installed in the
+                  existing environment.
     :param confirm: called with a description of each installation and removal,
                     before it starts.
-    :param native_dirs: use the environment directory of the package manager
-                        instead of `~/.ewoks/envs`. Ignored when `env_root` is
-                        given.
+    :param native_dirs: let the package manager decide where the location and the
+                        prefix of the environment are, instead of
+                        `~/.ewoks/envs`. Ignored when `env_root` is given.
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
@@ -218,6 +219,7 @@ def install_requirements(
                 env_root = EWOKS_ENVIRONMENTS_ROOT
         elif native_dirs:
             logger.warning("'native_dirs' is ignored because 'env_root' is given")
+            native_dirs = False
         location = manager.environment_location(env_name, env_root)
         if python_version is None:
             python_version = requirements.python.version or None
@@ -260,13 +262,24 @@ def install_requirements(
 
     if location is not None:
         if remove:
+            paths = [location]
+            # Poetry can keep the prefix outside the project (`virtualenvs.path`)
+            if location not in (environment.prefix, *environment.prefix.parents):
+                paths.append(environment.prefix)
             if confirm is not None:
+                described = " and ".join(f"'{path}'" for path in paths)
                 confirm(
-                    f"This will remove the existing python environment in '{location}'."
+                    f"This will remove the existing python environment in {described}."
                 )
-            shutil.rmtree(location)
+            for path in paths:
+                shutil.rmtree(path)
         if remove or not environment.exists():
-            environment = manager.create_environment(location, python_version)
+            if native_dirs:
+                environment = manager.create_native_environment(
+                    location, python_version
+                )
+            else:
+                environment = manager.create_environment(location, python_version)
 
     installed = False
     if native:

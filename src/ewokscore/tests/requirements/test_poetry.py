@@ -1,5 +1,6 @@
 """Tests specific to the poetry package manager."""
 
+import os
 import sys
 import venv
 from pathlib import Path
@@ -9,6 +10,7 @@ import pytest
 from ...requirements._poetry import PoetryManager
 from ...requirements._poetry import _pyproject
 from ...requirements._utils.files import write_files
+from ...requirements.environment import Environment
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
@@ -77,14 +79,6 @@ def test_version():
 
 
 @pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
-def test_environments_root(monkeypatch, tmp_path):
-    """Named environments are created where poetry creates them itself."""
-    monkeypatch.setenv("POETRY_VIRTUALENVS_PATH", str(tmp_path))
-
-    assert PoetryManager().environments_root() == tmp_path
-
-
-@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
 @pytest.mark.parametrize("variable", ["VIRTUAL_ENV", "CONDA_PREFIX"])
 def test_create_environment_with_active_environment(variable, monkeypatch, tmp_path):
     """The environment is the one of the project, also when another environment is
@@ -102,10 +96,18 @@ def test_create_environment_with_active_environment(variable, monkeypatch, tmp_p
     assert environment.exists()
 
 
-def test_environments_root_not_available(caplog):
-    """Named environments when poetry cannot provide its environment directory."""
-    manager = PoetryManager("poetry-does-not-exist")
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+@pytest.mark.parametrize("native_dirs", [False, True])
+def test_create_environment_location(native_dirs, tmp_path):
+    """The environment is the `.venv` directory of the project or, for a native
+    environment, where poetry creates it (`virtualenvs.path`)."""
+    location = tmp_path / "project"
 
-    assert manager.environments_root() == Path.cwd()
-
-    assert "Cannot determine where poetry creates environments" in caplog.text
+    if native_dirs:
+        environment = PoetryManager().create_native_environment(location)
+        virtualenvs = Path(os.environ["POETRY_VIRTUALENVS_PATH"])
+        assert environment.prefix.parent == virtualenvs
+    else:
+        environment = PoetryManager().create_environment(location)
+        assert environment.prefix == location / ".venv"
+    assert Environment.from_location(location) == environment
