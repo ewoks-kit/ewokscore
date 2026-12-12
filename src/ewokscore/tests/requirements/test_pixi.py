@@ -44,6 +44,25 @@ def test_files_from_pyproject(monkeypatch, tmp_path):
     assert PixiManager()._gather_files([], PYTHON_VERSION) == files
 
 
+def test_files_from_detached_environment(monkeypatch, tmp_path):
+    """The variables of `pixi run` give the workspace and the name of the
+    environment, also when the environment is outside the workspace
+    (`detached-environments`)."""
+    workspace = tmp_path / "workspace"
+    files = {"pixi.toml": "# manifest\n", "pixi.lock": "# lock\n"}
+    write_files(workspace, files)
+    prefix = tmp_path / "cache" / "envs" / "test"
+    monkeypatch.setattr(sys, "prefix", str(prefix))
+    monkeypatch.setenv("CONDA_PREFIX", str(prefix))
+    monkeypatch.setenv("PIXI_PROJECT_ROOT", str(workspace))
+    monkeypatch.delenv("PIXI_WORKSPACE_ROOT", raising=False)
+    monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "test")
+    manager = PixiManager()
+
+    assert manager._gather_files([], PYTHON_VERSION) == files
+    assert manager._gather_extra_fields() == {"pixi_environment_name": "test"}
+
+
 def test_files_from_lock_only(monkeypatch, tmp_path):
     """A lock file without manifest is not reused: no files are stored."""
     write_files(tmp_path, {"pixi.lock": "# lock\n"})

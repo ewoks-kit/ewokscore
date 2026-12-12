@@ -157,12 +157,28 @@ class PoetryManager(BaseManager):
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
-        project = Path(sys.prefix).parent
-        files = read_files(project, _PYPROJECT_FILENAME, _LOCK_FILENAME)
-        if len(files) == 2:
-            return files
+        project = self._current_project()
+        if project is not None:
+            files = read_files(project, _PYPROJECT_FILENAME, _LOCK_FILENAME)
+            if len(files) == 2:
+                return files
         # No poetry project: no files
         return super()._gather_files(distributions, python_version)
+
+    def _current_project(self) -> Optional[Path]:
+        """Poetry project of the current environment. Returns None when there is
+        none. The environment can be the `.venv` of the project or in
+        `virtualenvs.path`. Like poetry, the project is searched in the current
+        directory and its parents."""
+        prefix = Path(sys.prefix)
+        candidates = [prefix.parent]
+        located = _located_project(Path.cwd())
+        if located is not None:
+            candidates.append(located)
+        for project in candidates:
+            if self.environment(project).prefix.resolve() == prefix.resolve():
+                return project
+        return None
 
     def _files_from_distributions(
         self, distributions: Sequence[models.Distribution], python_version: str
@@ -303,6 +319,15 @@ def _python_env(
     if in_project:
         env["POETRY_VIRTUALENVS_IN_PROJECT"] = "true"
     return env
+
+
+def _located_project(directory: Path) -> Optional[Path]:
+    """The project that poetry uses in this directory: the first one in the directory
+    or its parents with a `pyproject.toml` file."""
+    for project in (directory, *directory.parents):
+        if (project / _PYPROJECT_FILENAME).is_file():
+            return project
+    return None
 
 
 def _is_project(directory: Path) -> bool:
