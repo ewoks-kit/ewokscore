@@ -316,6 +316,7 @@ def install_requirements(
 
     if not installed:
         manager.install_distributions(requirements, environment, python_version)
+    environment = manager.installed_environment(environment)
 
     manager.ensure_distributions(requirements, environment, extra_distributions)
 
