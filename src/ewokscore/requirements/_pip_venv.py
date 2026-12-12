@@ -10,6 +10,7 @@ from typing import Sequence
 
 from pydantic import Field
 
+from ._utils import pip_config
 from ._utils import process
 from ._utils import requirements_txt
 from ._utils.base_manager import BaseManager
@@ -152,4 +153,5 @@ class PipVenvManager(BaseManager):
                 "install",
                 "--no-cache-dir",
                 *options,
+                extra_env=pip_config.install_env(environment.python),
             )
