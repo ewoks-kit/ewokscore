@@ -11,6 +11,7 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
+from typing import Tuple
 from typing import Union
 
 from packaging.requirements import Requirement
@@ -170,10 +171,9 @@ class PixiManager(BaseManager):
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
-        prefix = Path(sys.prefix)
-        if _is_workspace_environment(prefix):
-            # A pixi environment looks like <workspace>/.pixi/envs/<name>
-            project = prefix.parents[2]
+        workspace = _current_workspace()
+        if workspace is not None:
+            project = workspace[0]
             # pixi.toml takes precedence over pyproject.toml
             project_files = (_MANIFEST_FILENAME, _PYPROJECT_FILENAME)
             for project_file in project_files:
@@ -184,12 +184,11 @@ class PixiManager(BaseManager):
         return super()._gather_files(distributions, python_version)
 
     def _gather_extra_fields(self) -> Dict[str, str]:
-        prefix = Path(sys.prefix)
-        if not _is_workspace_environment(prefix):
+        workspace = _current_workspace()
+        if workspace is None:
             # The manager model provides the default environment
             return dict()
-        # A pixi environment looks like <workspace>/.pixi/envs/<name>
-        return {"pixi_environment_name": prefix.name}
+        return {"pixi_environment_name": workspace[1]}
 
     def _files_from_distributions(
         self, distributions: Sequence[models.Distribution], python_version: str
@@ -283,6 +282,25 @@ def _workspace_environment(location: Union[str, Path], name: str) -> Environment
     else:
         python = prefix / "bin" / "python"
     return Environment(location=location, python=python)
+
+
+def _current_workspace() -> Optional[Tuple[Path, str]]:
+    """Directory of the pixi workspace of the current environment, and the name of the
+    environment. Returns None when the current environment is not a pixi environment.
+
+    The variables of `pixi run` and `pixi shell` give the workspace, also when the
+    environment is outside the workspace (`detached-environments`).
+    """
+    prefix = Path(sys.prefix)
+    activated = os.environ.get("CONDA_PREFIX")
+    root = os.environ.get("PIXI_WORKSPACE_ROOT") or os.environ.get("PIXI_PROJECT_ROOT")
+    name = os.environ.get("PIXI_ENVIRONMENT_NAME")
+    if activated and root and name and Path(activated).resolve() == prefix.resolve():
+        return Path(root), name
+    if _is_workspace_environment(prefix):
+        # A pixi environment looks like <workspace>/.pixi/envs/<name>
+        return prefix.parents[2], prefix.name
+    return None
 
 
 def _is_workspace_environment(prefix: Path) -> bool:

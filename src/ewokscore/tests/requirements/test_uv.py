@@ -13,6 +13,7 @@ from ...requirements import install_requirements
 from ...requirements._utils.files import write_files
 from ...requirements._utils.parse import parse_requirements
 from ...requirements._uv import UvManager
+from ...requirements._uv import _pyproject
 from ...requirements.environment import Environment
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
@@ -57,6 +58,22 @@ def test_files_from_project(monkeypatch, tmp_path):
     files = {"pyproject.toml": "# project\n", "uv.lock": "# lock\n"}
     write_files(tmp_path, files)
     monkeypatch.setattr(sys, "prefix", str(tmp_path / ".venv"))
+
+    assert UvManager()._gather_files([], PYTHON_VERSION) == files
+
+
+@pytest.mark.skipif(UvManager().version() is None, reason="uv is not installed")
+def test_files_from_project_environment(monkeypatch, tmp_path):
+    """The files of the uv project are reused when its environment is in
+    `UV_PROJECT_ENVIRONMENT`. The project is the workspace of the current
+    directory."""
+    project = tmp_path / "project"
+    files = {"pyproject.toml": _pyproject([], ""), "uv.lock": "# lock\n"}
+    write_files(project, files)
+    prefix = tmp_path / "elsewhere"
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(prefix))
+    monkeypatch.setattr(sys, "prefix", str(prefix))
+    monkeypatch.chdir(project)
 
     assert UvManager()._gather_files([], PYTHON_VERSION) == files
 

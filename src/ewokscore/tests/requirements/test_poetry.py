@@ -54,6 +54,26 @@ def test_files_from_project(monkeypatch, tmp_path):
     assert PoetryManager()._gather_files([], PYTHON_VERSION) == files
 
 
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+def test_files_from_project_in_virtualenvs_path(monkeypatch, tmp_path):
+    """The files of the poetry project are reused when its environment is in
+    `virtualenvs.path`. Like poetry, the project is searched from the current
+    directory."""
+    monkeypatch.setenv("POETRY_VIRTUALENVS_PATH", str(tmp_path / "virtualenvs"))
+    monkeypatch.setenv("POETRY_VIRTUALENVS_IN_PROJECT", "false")
+    project = tmp_path / "project"
+    environment = PoetryManager().create_native_environment(project)
+    write_files(project, {"poetry.lock": "# lock\n"})
+    (project / "subdir").mkdir()
+    monkeypatch.chdir(project / "subdir")
+    monkeypatch.setattr(sys, "prefix", str(environment.prefix))
+
+    files = PoetryManager()._gather_files([], PYTHON_VERSION)
+
+    assert tmp_path / "virtualenvs" in environment.prefix.parents
+    assert sorted(files) == ["poetry.lock", "pyproject.toml"]
+
+
 def test_files_from_lock_only(monkeypatch, tmp_path):
     """A lock file without pyproject.toml is not reused: no files are stored."""
     write_files(tmp_path, {"poetry.lock": "# lock\n"})
