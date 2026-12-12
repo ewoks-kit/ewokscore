@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Dict
 from typing import List
@@ -11,12 +12,14 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
+from typing import Tuple
 from typing import Union
 
 from packaging.requirements import Requirement
 from pydantic import Field
 
 from ._utils import conda_channel
+from ._utils import process
 from ._utils import requirements_txt
 from ._utils import toml_dependencies
 from ._utils.base_manager import BaseManager
@@ -84,14 +87,16 @@ class PixiManager(BaseManager):
         *args: Union[str, Path],
         extra_env: Optional[Mapping[str, Optional[str]]] = None,
     ) -> str:
-        return super()._check_output(*args, extra_env=_with_cache_dir(extra_env))
+        return super()._check_output(
+            *args, extra_env=_with_cache_dir(self._cmd_args, extra_env)
+        )
 
     def _check_call(
         self,
         *args: Union[str, Path],
         extra_env: Optional[Mapping[str, Optional[str]]] = None,
     ) -> None:
-        super()._check_call(*args, extra_env=_with_cache_dir(extra_env))
+        super()._check_call(*args, extra_env=_with_cache_dir(self._cmd_args, extra_env))
 
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
@@ -256,11 +261,22 @@ def _is_workspace_environment(prefix: Path) -> bool:
 
 
 def _with_cache_dir(
-    extra_env: Optional[Mapping[str, Optional[str]]],
+    command: Tuple[str, ...], extra_env: Optional[Mapping[str, Optional[str]]]
 ) -> Dict[str, Optional[str]]:
     env = dict(extra_env) if extra_env else dict()
-    if not os.environ.get("PIXI_CACHE_DIR") and not os.environ.get("RATTLER_CACHE_DIR"):
+    if not _has_cache_dir(command):
         env.setdefault(
             "PIXI_CACHE_DIR", str(Path(tempfile.gettempdir()) / "pixi-cache")
         )
     return env
+
+
+@lru_cache
+def _has_cache_dir(command: Tuple[str, ...]) -> bool:
+    """Pixi can determine its cache directory. It fails, for example, on a Windows
+    service account without `LOCALAPPDATA`."""
+    try:
+        output = process.check_output(*command, "info", "--json")
+        return bool(json.loads(output).get("cache_dir"))
+    except (RuntimeError, ValueError):
+        return False
