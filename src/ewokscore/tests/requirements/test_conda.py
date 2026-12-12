@@ -20,9 +20,7 @@ def test_environment_file():
     pip_dependencies = "".join(f"    - {requirement}\n" for requirement in REQUIREMENTS)
     assert (
         environment_yml
-        == f"""channels:
-  - conda-forge
-dependencies:
+        == f"""dependencies:
   - python={python_specifier(PYTHON_VERSION)}
   - pip
   - pip:
@@ -33,9 +31,7 @@ dependencies:
 def test_environment_file_without_requirements():
     assert (
         _environment_yml([], "")
-        == """channels:
-  - conda-forge
-dependencies:
+        == """dependencies:
   - pip
 """
     )

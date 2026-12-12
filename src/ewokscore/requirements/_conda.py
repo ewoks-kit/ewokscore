@@ -166,7 +166,8 @@ class CondaManager(BaseManager):
 def _environment_yml(requirements: Sequence[str], python_version: str) -> str:
     """Content of a conda `environment.yml` file. Python distributions are declared
     in the `pip` section, which is how the conda environment file format expresses
-    requirements that come from the python package index.
+    requirements that come from the python package index. The file has no channels:
+    conda uses the channels of its configuration, like `conda create`.
     """
     dependencies = ""
     if python_version:
@@ -175,9 +176,7 @@ def _environment_yml(requirements: Sequence[str], python_version: str) -> str:
     if requirements:
         dependencies += "  - pip:\n"
         dependencies += "".join(f"    - {req}\n" for req in requirements)
-    return f"""channels:
-  - conda-forge
-dependencies:
+    return f"""dependencies:
 {dependencies}"""
 
 
