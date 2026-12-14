@@ -63,23 +63,6 @@ def test_class_node_without_identifier():
         _ = EwoksGraph(**graph_dict)
 
 
-def test_ppfport_node_without_identifier():
-    graph_dict = {
-        "graph": {"id": "required"},
-        "nodes": [
-            {
-                "id": "node2",
-                "task_type": "ppfport",
-                # Missing task_identifier
-            },
-        ],
-        "links": [],
-    }
-
-    # This should not raise any error
-    _ = EwoksGraph(**graph_dict)
-
-
 def test_generated_node_without_generator():
     graph_dict = {
         "graph": {"id": "required"},
@@ -109,6 +92,7 @@ def test_generated_node_without_generator():
         {"task_type": "generated", "task_generator": "gen"},
         {"task_type": "class", "task_identifier": "task1", "default_inputs": None},
         {"task_type": "class", "task_identifier": ""},
+        {"task_type": "graph", "task_identifier": ""},
         {"task_type": "graph", "task_identifier": {}},
         {"task_type": "generated", "task_identifier": "arg", "task_generator": ""},
         {
@@ -136,10 +120,30 @@ def test_invalid_node_attributes(node):
         _ = EwoksGraph(graph={"id": "test"}, nodes=[{"id": "node1", **node}])
 
 
-@pytest.mark.parametrize("task_identifier", ["subgraph.json", {"graph": {}}])
-def test_graph_node(task_identifier):
-    node = {"id": "node1", "task_type": "graph", "task_identifier": task_identifier}
-    _ = EwoksGraph(graph={"id": "test"}, nodes=[node])
+@pytest.mark.parametrize(
+    "node",
+    [
+        {"task_type": "class", "task_identifier": "task1"},
+        {"task_type": "class", "task_identifier": "task1", "task_generator": ""},
+        {"task_type": "method", "task_identifier": "task1"},
+        {"task_type": "ppfmethod", "task_identifier": "task1"},
+        {"task_type": "ppfmethod", "task_identifier": "task1", "task_generator": ""},
+        {"task_type": "script", "task_identifier": "task1"},
+        {"task_type": "notebook", "task_identifier": "task1"},
+        {"task_type": "graph", "task_identifier": "subgraph.json"},
+        {"task_type": "graph", "task_identifier": {"graph": {}}},
+        {"task_type": "generated", "task_identifier": "arg", "task_generator": "gen"},
+        {"task_type": "ppfport", "task_identifier": ""},
+        {"task_type": "ppfport"},
+        {
+            "task_type": "class",
+            "task_identifier": "task1",
+            "default_inputs": [{"name": "a", "value": 1}],
+        },
+    ],
+)
+def test_valid_node_attributes(node):
+    _ = EwoksGraph(graph={"id": "test"}, nodes=[{"id": "node1", **node}])
 
 
 def test_sub_graph_node_ids():
@@ -153,17 +157,6 @@ def test_sub_graph_node_ids():
     for graph_dict in (graph_dict, taskgraph.dump()):
         _ = EwoksGraph(**graph_dict)
         json_schema_validator.validate(json.loads(json.dumps(graph_dict)))
-
-
-@pytest.mark.parametrize(
-    "node",
-    [
-        {"task_type": "ppfmethod", "task_identifier": "task1", "task_generator": ""},
-        {"task_type": "ppfport", "task_identifier": ""},
-    ],
-)
-def test_empty_unused_node_attributes(node):
-    _ = EwoksGraph(graph={"id": "test"}, nodes=[{"id": "node1", **node}])
 
 
 def test_graph_without_id():
