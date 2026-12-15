@@ -378,10 +378,11 @@ def locate_workflow(
                 root_dir,
             )
     elif root_module is not None:
-        # No directory given: locate the workflow inside the module package.
+        # No directory given: locate the workflow inside the python module package.
         base_directory = _package_path(root_module)
         effective_root_module = root_module
     else:
+        # 'Local' workflow file
         base_directory = None
         effective_root_module = None
 
