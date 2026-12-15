@@ -6,11 +6,11 @@ from typing import Optional
 from typing import Union
 
 from . import bindings
+from ._types import NodeIdType
 from .engine_interface import Path
 from .engine_interface import RawExecInfoType
 from .engine_interface import TaskGraph
 from .engine_interface import WorkflowEngineWithSerialization
-from .node import NodeIdType
 from .task import Task
 
 

@@ -1,6 +1,7 @@
 import sys
+from collections import Counter
 from typing import Any
-from typing import Hashable
+from typing import Dict
 from typing import Literal
 from typing import Optional
 from typing import Sequence
@@ -18,40 +19,63 @@ else:
 
 
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import WithJsonSchema
 from pydantic import model_validator
 
+from ..._types import InputName
+from ..._types import NodeIdType
+from ..._types import NonEmptyStr
 from ...requirements._utils._supported import Requirements
 from . import LATEST_VERSION
 from .parameter_schema import EwoksParameterSchema
 
-NodeId = Hashable  # Could be recursive: Union[Tuple[str, "Id"], str]
-
 
 class EwoksDataMapping(BaseModel):
-    source_output: Optional[NodeId] = None
-    target_input: NodeId
+    # None or "": all outputs
+    source_output: Optional[str] = None
+    target_input: InputName
 
 
 class EwoksCondition(BaseModel):
-    source_output: NodeId
+    source_output: NonEmptyStr
     value: Any
 
 
 class EwoksInput(BaseModel):
-    name: Union[str, int]
+    name: InputName
     value: Any
 
 
 class EwoksNodeAttributes(BaseModel):
-    default_inputs: Optional[Sequence[EwoksInput]] = None
+    default_inputs: Sequence[EwoksInput] = []
     force_start_node: bool = False
-    conditions_else_value: bool = False
+    conditions_else_value: Any = None
     default_error_node: bool = False
-    default_error_attributes: Optional["EwoksLinkAttributes"] = None
+    default_error_attributes: Optional["_EwoksErrorLinkAttributes"] = None
 
 
 class EwoksLinkAttributes(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "allOf": [
+                {
+                    "anyOf": [
+                        {"properties": {"map_all_data": {"const": False}}},
+                        {"properties": {"data_mapping": {"maxItems": 0}}},
+                    ]
+                },
+                {
+                    "anyOf": [
+                        {"properties": {"on_error": {"const": False}}},
+                        {"properties": {"conditions": {"maxItems": 0}}},
+                    ]
+                },
+            ]
+        }
+    )
+
     data_mapping: Sequence[EwoksDataMapping] = []  # Exclusive with `map_all_data`
     map_all_data: bool = False
     conditions: Sequence[EwoksCondition] = []
@@ -71,55 +95,85 @@ class EwoksLinkAttributes(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def check_condition_collision(self) -> Self:
+        if self.on_error and self.conditions:
+            raise ValueError(
+                "on_error cannot be used in conjunction with conditions. Use one or the other."
+            )
+        return self
+
+
+class _EwoksErrorLinkAttributes(EwoksLinkAttributes):
+    conditions: Sequence[EwoksCondition] = Field(
+        default=[], max_length=0
+    )  # `on_error` is forced
+
 
 class EwoksLink(EwoksLinkAttributes):
-    source: Hashable
-    sub_source: Optional[Hashable] = None
-    target: Hashable
-    sub_target: Optional[Hashable] = None
+    source: NodeIdType
+    sub_source: Optional[NodeIdType] = None
+    target: NodeIdType
+    sub_target: Optional[NodeIdType] = None
     sub_target_attributes: Optional[EwoksNodeAttributes] = None
 
 
 class _EwoksBaseNode(EwoksNodeAttributes):
-    id: NodeId
+    id: NodeIdType
     label: Optional[str] = None
+    task_generator: Optional[Literal[""]] = None  # Empty: ewoksweb saves it
 
 
 class EwoksTaskNode(_EwoksBaseNode):
     task_type: Literal[
         "class",
         "method",
-        "graph",
         "ppfmethod",
         "script",
         "notebook",
     ]
-    task_identifier: str
+    task_identifier: NonEmptyStr
+
+
+class GraphNode(_EwoksBaseNode):
+    task_type: Literal["graph"]
+    task_identifier: Union[
+        NonEmptyStr,
+        # A graph. Pydantic >= 2.11 adds `"additionalProperties": true` to the JSON schema.
+        Annotated[
+            Dict[str, Any],
+            Field(min_length=1),
+            WithJsonSchema({"type": "object", "minProperties": 1}),
+        ],
+    ]  # A file name or a graph
 
 
 class GeneratedNode(_EwoksBaseNode):
     task_type: Literal["generated"]
-    task_generator: str
+    task_identifier: NonEmptyStr
+    task_generator: NonEmptyStr
 
 
 class PpfPortNode(_EwoksBaseNode):
     task_type: Literal["ppfport"]
+    task_identifier: Optional[Literal[""]] = None
 
 
 EwoksNode = Annotated[
-    Union[EwoksTaskNode, GeneratedNode, PpfPortNode], Field(discriminator="task_type")
+    Union[EwoksTaskNode, GraphNode, GeneratedNode, PpfPortNode],
+    Field(discriminator="task_type"),
 ]
 
 
-class EwoksNodeAlias(EwoksNodeAttributes):
-    id: NodeId
-    node: NodeId
-    sub_node: Optional[NodeId] = None
+class EwoksNodeAlias(BaseModel):
+    id: NodeIdType
+    node: NodeIdType
+    sub_node: Optional[NodeIdType] = None
     link_attributes: Optional[EwoksLinkAttributes] = None
 
 
 class EwoksGraphAttributes(BaseModel):
-    id: str
+    id: str = "notspecified"
     label: Optional[str] = None
     schema_version: str = str(LATEST_VERSION)
     requirements: Union[Requirements, Sequence[str]] = []
@@ -133,3 +187,50 @@ class EwoksGraph(BaseModel):
     graph: EwoksGraphAttributes
     nodes: Sequence[EwoksNode] = []
     links: Sequence[EwoksLink] = []
+
+    @model_validator(mode="after")
+    def check_unique_node_ids(self) -> Self:
+        counts = Counter(node.id for node in self.nodes)
+        duplicates = [node_id for node_id, count in counts.items() if count > 1]
+        if duplicates:
+            raise ValueError(f"Node ids are not unique: {duplicates}")
+        return self
+
+    @model_validator(mode="after")
+    def check_node_references(self) -> Self:
+        nodes_by_id = {node.id: node for node in self.nodes}
+        for link in self.links:
+            name = f"Link {link.source!r} -> {link.target!r}"
+            _check_node_reference(
+                nodes_by_id, link.source, link.sub_source is not None, name
+            )
+            _check_node_reference(
+                nodes_by_id,
+                link.target,
+                link.sub_target is not None or link.sub_target_attributes is not None,
+                name,
+            )
+        for alias in [*self.graph.input_nodes, *self.graph.output_nodes]:
+            _check_node_reference(
+                nodes_by_id,
+                alias.node,
+                alias.sub_node is not None,
+                f"Node alias {alias.id!r}",
+            )
+        return self
+
+
+def _check_node_reference(
+    nodes_by_id: Dict[NodeIdType, EwoksNode],
+    node_id: NodeIdType,
+    has_sub_node: bool,
+    name: str,
+) -> None:
+    node = nodes_by_id.get(node_id)
+    if node is None:
+        raise ValueError(f"{name}: node {node_id!r} does not exist")
+    if has_sub_node and node.task_type != "graph":
+        raise ValueError(
+            f"{name}: node {node_id!r} has task type {node.task_type!r}, "
+            "so it cannot have a sub-node"
+        )

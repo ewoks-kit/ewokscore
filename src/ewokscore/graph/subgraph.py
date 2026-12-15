@@ -1,17 +1,14 @@
 import itertools
 from copy import deepcopy
-from typing import Any
 from typing import Iterator
 from typing import Optional
 from typing import Tuple
-from typing import Union
 
 import networkx
 
+from .._types import NodeIdType
 from ..node import flatten_node_id
 from ..utils import dict_merge
-
-NodeIdType = Union[str, Tuple[str, Any]]  # Any is NodeIdType
 
 
 def _append_subnode_id(node_id: NodeIdType, sub_node_id: str) -> NodeIdType:
@@ -23,7 +20,7 @@ def _append_subnode_id(node_id: NodeIdType, sub_node_id: str) -> NodeIdType:
 
 
 def _get_subgraph(node_id: NodeIdType, subgraphs: dict):
-    if isinstance(node_id, str):
+    if not isinstance(node_id, tuple):
         return subgraphs.get(node_id)
     subgraph_id, subnode_id = node_id
     try:

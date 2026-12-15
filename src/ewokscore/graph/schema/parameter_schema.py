@@ -3,12 +3,14 @@ from typing import Dict
 from typing import List
 from typing import Literal
 from typing import Optional
-from typing import Union
 
 from jsonschema import Draft202012Validator
 from pydantic import BaseModel
 from pydantic import Field
 from pydantic import model_validator
+
+from ..._types import InputName
+from ..._types import NodeIdType
 
 if sys.version_info < (3, 11):
     from typing_extensions import Self
@@ -17,14 +19,18 @@ else:
 
 
 class _Target(BaseModel):
-    name: str
-    id: Union[str, int, None] = None
+    name: InputName
+    id: Optional[NodeIdType] = None
     label: Optional[str] = None
     task_identifier: Optional[str] = None
     all: bool = False
 
 
-class _Property(BaseModel, extra="allow"):
+class _Property(
+    BaseModel,
+    extra="allow",
+    json_schema_extra={"$ref": "https://json-schema.org/draft/2020-12/schema"},
+):
     x_ewoks_targets: List[_Target] = Field(default_factory=list)
 
 
@@ -37,7 +43,9 @@ class EwoksParameterSchema(BaseModel, extra="forbid"):
     type: Literal["object"] = "object"
 
     properties: Dict[str, _Property]
-    required: List[str] = Field(default_factory=list)
+    required: List[str] = Field(
+        default_factory=list, json_schema_extra={"uniqueItems": True}
+    )
 
     additionalProperties: Literal[False] = False
 

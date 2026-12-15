@@ -1,27 +1,23 @@
 from typing import Optional
+from typing import Tuple
 from typing import Union
 
-from .models import JsonNodeIdType
-from .models import NodeIdType
+from .._types import JsonNodeIdType
+from .._types import NodeIdType
 
 SEPARATOR = ":"
 
 
-def flatten_node_id(node_id: NodeIdType) -> tuple:
-    if isinstance(node_id, str):
+def flatten_node_id(node_id: NodeIdType) -> Tuple[Union[str, int], ...]:
+    if not isinstance(node_id, tuple):
         return (node_id,)
-    elif isinstance(node_id, int):
-        return str(node_id)
-    elif len(node_id) == 1:
-        return (node_id[0],)
-    else:
-        return (node_id[0],) + flatten_node_id(node_id[1])
+    return (node_id[0],) + flatten_node_id(node_id[1])
 
 
 def node_id_as_string(node_id: NodeIdType, sep: Optional[str] = None) -> str:
     if sep is None:
         sep = SEPARATOR
-    return sep.join(flatten_node_id(node_id))
+    return sep.join(map(str, flatten_node_id(node_id)))
 
 
 def as_json_node_id_type(node_id: Union[JsonNodeIdType, NodeIdType]) -> JsonNodeIdType:

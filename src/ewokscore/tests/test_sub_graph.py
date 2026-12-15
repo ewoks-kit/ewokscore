@@ -1,3 +1,4 @@
+import pytest
 from ewoksutils.import_utils import qualname
 
 from ..bindings import execute_graph
@@ -259,3 +260,40 @@ def test_sub_graph_duplicate_aliases():
     }
 
     assert links == expected
+
+
+@pytest.mark.parametrize(
+    "graph_node", [{"id": 7}, {"id": "g", "label": "my sub-graph"}]
+)
+def test_sub_graph_node_ids(graph_node):
+    subgraph = {
+        "graph": {"input_nodes": [{"id": "in", "node": 0}]},
+        "nodes": [{"task_type": "method", "task_identifier": "builtins.len"}],
+    }
+    graph = {
+        "graph": {"id": "test"},
+        "nodes": [
+            {"id": "x", "task_type": "method", "task_identifier": "builtins.list"},
+            {**graph_node, "task_type": "graph", "task_identifier": subgraph},
+        ],
+        "links": [
+            {"source": "x", "target": graph_node["id"], "sub_target": "in"},
+        ],
+    }
+    taskgraph = load_graph(graph)
+    assert list(taskgraph.graph.nodes) == ["x", (graph_node["id"], 0)]
+
+
+def test_sub_graph_attributes():
+    subgraph = {
+        "graph": {"id": "sub", "label": "sub", "requirements": ["numpy"]},
+        "nodes": [
+            {"id": "a", "task_type": "method", "task_identifier": "builtins.len"}
+        ],
+    }
+    graph = {
+        "graph": {"id": "test"},
+        "nodes": [{"id": "g", "task_type": "graph", "task_identifier": subgraph}],
+    }
+    taskgraph = load_graph(graph)
+    assert set(taskgraph.graph.graph) == {"id", "schema_version"}

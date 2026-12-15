@@ -16,11 +16,11 @@ from ewokscore.model import BaseInputModel
 from ewokscore.model import BaseOutputModel
 from ewokscore.ppftasks import PPF_DICT_ARGUMENT
 
+from .._types import NodeIdType
 from ..dynamictask import get_dynamically_task_class
 from ..missing_data import MISSING_DATA
 from ..task import Task
 from .models import EwoksTaskTypeError
-from .models import NodeIdType
 from .models import NodePort
 from .models import NodeSignature
 
