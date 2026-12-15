@@ -90,17 +90,17 @@ def test_gather_requirements(manager, manager_case, monkeypatch):
     assert requirements.manager.name == manager_case.NAME
     assert requirements.manager.version
     assert requirements.python.version == PYTHON_VERSION
-    assert requirements.distributions == DISTRIBUTIONS
+    assert requirements.python.distributions == DISTRIBUTIONS
     assert isinstance(requirements.manager.files, dict)
 
 
 @pytest.mark.parametrize(
     "bootstrap, expected",
     [
-        (None, None),
+        (None, dict()),
         (
             {"ewoks": "7.0.0", "ewoksorange": "6.0.0"},
-            {"distributions": {"ewoks": "7.0.0", "ewoksorange": "6.0.0"}},
+            {"ewoks": "7.0.0", "ewoksorange": "6.0.0"},
         ),
     ],
 )
@@ -114,7 +114,7 @@ def test_add_requirements_bootstrap(bootstrap, expected, monkeypatch):
         "pip-venv"
     )
 
-    assert graph.graph.graph["requirements"]["bootstrap"] == expected
+    assert graph.graph.graph["requirements"]["python"]["bootstrap"] == expected
 
 
 def test_generate_requirements(monkeypatch):
@@ -148,9 +148,9 @@ def test_generate_requirements_cached(monkeypatch):
 
     assert calls == ["pip-venv"]
     # The bootstrap of one caller is not cached for the next one
-    assert second["bootstrap"] is None
-    first.pop("bootstrap")
-    second.pop("bootstrap")
+    assert second["python"]["bootstrap"] == dict()
+    first["python"].pop("bootstrap")
+    second["python"].pop("bootstrap")
     assert first == second
 
     _clear_caches()

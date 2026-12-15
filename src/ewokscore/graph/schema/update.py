@@ -30,3 +30,17 @@ def from_v1_3_to_v1_4(graph: networkx.DiGraph) -> None:
     """v1.4 allows the requirements of a package manager instead of a list of
     requirements"""
     graph.graph["schema_version"] = "1.4"
+
+
+def from_v1_4_to_v1_5(graph: networkx.DiGraph) -> None:
+    """v1.5 groups the runtime, the bootstrap distributions and the distributions
+    of each language under one key per language: for python the key is `python`."""
+    requirements = graph.graph.get("requirements")
+    if isinstance(requirements, dict):
+        python = requirements.setdefault("python", dict())
+        if "distributions" in requirements:
+            python["distributions"] = requirements.pop("distributions")
+        bootstrap = requirements.pop("bootstrap", None)
+        if isinstance(bootstrap, dict):
+            python["bootstrap"] = bootstrap.get("distributions", dict())
+    graph.graph["schema_version"] = "1.5"

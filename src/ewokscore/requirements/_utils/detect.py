@@ -160,7 +160,7 @@ def _manager_distribution_count() -> Dict[str, int]:
     """
     managers = get_supported_managers()
     counts: Counter = Counter()
-    for dist in current_requirements()["distributions"]:
+    for dist in current_requirements()["python"]["distributions"]:
         for name, manager_cls in managers.items():
             if manager_cls.installed_distribution(dist):
                 counts[name] += 1

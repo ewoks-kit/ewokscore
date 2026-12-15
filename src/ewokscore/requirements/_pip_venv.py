@@ -119,7 +119,7 @@ class PipVenvManager(BaseManager):
             specifiers,
             environment,
             constraints=requirements_txt.version_constraints(
-                requirements.distributions
+                requirements.python.distributions
             ),
         )
 
