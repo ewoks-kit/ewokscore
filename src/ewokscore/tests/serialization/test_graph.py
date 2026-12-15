@@ -1,4 +1,7 @@
+import importlib
 import json
+import logging
+import os
 from pathlib import Path
 
 import pytest
@@ -7,6 +10,7 @@ import yaml
 from ..._serialization.common.utils.types import GraphSerializer
 from ...bindings import save_graph
 from ...graph import load_graph
+from ...graph.serialize import locate_workflow
 from ..test_examples import get_graph
 from ..test_examples import graph_names
 
@@ -58,6 +62,41 @@ def test_graph_discovery_json_module(with_representation):
 
     assert set(ewoksgraph.graph.nodes) == {"node1", ("node2", "subnode1")}
     assert ewoksgraph.graph.graph["id"] == "ewokscore.tests.examples.loadtest.graph"
+
+
+def test_locate_workflow_root_dir_and_absolute(tmp_path):
+    absolute = str((tmp_path / "graph.json").resolve())
+    assert locate_workflow("graph.json", root_dir=tmp_path) == (absolute, None)
+    assert locate_workflow(Path("graph.json"), root_dir=tmp_path) == (absolute, None)
+    # root_dir wins over root_module
+    assert (
+        locate_workflow(
+            "graph", root_dir=tmp_path, root_module="ewokscore.tests.examples.loadtest"
+        )
+    ) == (str((tmp_path / "graph").resolve()), None)
+    # an absolute path is left unchanged
+    assert locate_workflow(absolute, root_dir=tmp_path) == (absolute, None)
+    # without a root, the path is relative to the current directory
+    assert locate_workflow("graph.json") == (os.path.abspath("graph.json"), None)
+
+
+def test_locate_workflow_root_module():
+    package = importlib.import_module("ewokscore.tests.examples.loadtest")
+    assert locate_workflow(
+        "graph", root_module="ewokscore.tests.examples.loadtest"
+    ) == (
+        os.path.abspath(os.path.join(package.__path__[0], "graph")),
+        "ewokscore.tests.examples.loadtest",
+    )
+
+
+def test_locate_workflow_warns_on_ignored_root_module(tmp_path, caplog):
+    with caplog.at_level(logging.WARNING):
+        assert locate_workflow(
+            "graph", root_dir=tmp_path, root_module="ewokscore.tests.examples.loadtest"
+        ) == (str((tmp_path / "graph").resolve()), None)
+    assert "root_module" in caplog.text
+    assert "ignored" in caplog.text
 
 
 @pytest.mark.parametrize("graph_name", graph_names())
