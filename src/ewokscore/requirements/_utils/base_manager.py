@@ -1,6 +1,8 @@
 import logging
 import platform
 from abc import abstractmethod
+from datetime import datetime
+from datetime import timezone
 from pathlib import Path
 from textwrap import indent
 from typing import Dict
@@ -60,25 +62,19 @@ class BaseRequirements(models.BaseModel):
     # Keep the fields that a newer ewokscore adds
     model_config = ConfigDict(extra="allow")
 
-    bootstrap: Optional[models.BootstrapInfo] = Field(
+    created: Optional[datetime] = Field(
         default=None,
-        description=(
-            "What installs the requirements. Not set when the workflow does not say."
-        ),
+        description="Date and time when the requirements were generated.",
+        examples=["2026-11-21T10:00:00Z"],
     )
     system: models.SystemInfo = Field(
         description="Operating system on which the requirements were generated."
     )
     python: models.PythonInfo = Field(
-        description="Python interpreter for which the requirements were generated."
-    )
-    distributions: List[models.Distribution] = Field(
         description=(
-            "Installed python distributions. Any package manager can reproduce the "
-            "environment from this list, also one that does not understand the "
-            "files of the package manager that generated the requirements."
-        ),
-        examples=[[{"name": "networkx", "version": "3.4.2"}]],
+            "Python interpreter for which the requirements were generated. It also "
+            "holds the bootstrap distributions and the installed python distributions."
+        )
     )
     manager: BaseManagerInfo = Field(
         description="Package manager that generated the requirements."
@@ -93,7 +89,7 @@ class BaseRequirements(models.BaseModel):
         info = (
             f"Manager: {self.manager.name} ({self.manager.version}) "
             f"python={self.python.version} "
-            f"distributions={len(self.distributions)}"
+            f"distributions={len(self.python.distributions)}"
         )
         for filename in sorted(self.manager.files):
             content = indent(self.manager.files[filename].strip(), "  ")
@@ -103,7 +99,7 @@ class BaseRequirements(models.BaseModel):
     def __distributions_info__(self) -> str:
         """The installed python distributions."""
         distributions = "\n  ".join(
-            f"{dist.name}=={dist.version}" for dist in self.distributions
+            f"{dist.name}=={dist.version}" for dist in self.python.distributions
         )
         return f"Distributions:\n  {distributions}"
 
@@ -189,7 +185,7 @@ class BaseManager:
 
         metadata = current_requirements()
         files = self._gather_files(
-            metadata["distributions"], metadata["python"]["version"]
+            metadata["python"]["distributions"], metadata["python"]["version"]
         )
 
         manager = dict(
@@ -198,7 +194,11 @@ class BaseManager:
             files=files,
             **self._gather_extra_fields(),
         )
-        return self.REQUIREMENTS_MODEL(manager=manager, **metadata)
+        return self.REQUIREMENTS_MODEL(
+            manager=manager,
+            created=datetime.now(timezone.utc),
+            **metadata,
+        )
 
     def environment(self, location: Union[str, Path]) -> Environment:
         """Environment the manager creates at this location."""
@@ -297,7 +297,7 @@ class BaseManager:
         :raises ValueError: no distributions provided to install
         :raises RuntimeError: installation failed
         """
-        if not requirements.distributions:
+        if not requirements.python.distributions:
             raise ValueError("No distributions provided to install")
         # The python of the environment can differ from the python of the
         # requirements, for example when the package manager cannot provide it.
@@ -309,7 +309,7 @@ class BaseManager:
             python_version = platform.python_version()
         try:
             files = self._files_from_distributions(
-                requirements.distributions, python_version
+                requirements.python.distributions, python_version
             )
             self._install_files(files, environment)
         except Exception as ex:

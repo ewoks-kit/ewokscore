@@ -162,7 +162,9 @@ class CondaManager(BaseManager):
         specifiers: Sequence[str],
     ) -> None:
         # The environment file pins all versions so they cannot change
-        pinned = requirements_txt.manifest_requirements(requirements.distributions)
+        pinned = requirements_txt.manifest_requirements(
+            requirements.python.distributions
+        )
         files = {
             _ENVIRONMENT_FILENAME: _environment_yml(
                 [*pinned, *specifiers], requirements.python.version

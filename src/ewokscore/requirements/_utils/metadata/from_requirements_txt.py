@@ -14,7 +14,7 @@ def requirements_txt_metadata(requirements: List[str]) -> Dict[str, Any]:
     `requirements.txt` file.
     """
     metadata = dict(_unknown.unknown_requirements())
-    metadata["distributions"] = [
+    metadata["python"]["distributions"] = [
         distribution
         for distribution in map(
             requirements_txt.distribution_from_requirement,
