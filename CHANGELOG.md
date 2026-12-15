@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Sqlite3EwoksEventHandler`: add `wal` argument.
+- `ewokscore.graph.serialize.locate_workflow`: resolve a relative workflow file path against `root_dir` or the `root_module` package directory.
 
 ### Changed
 

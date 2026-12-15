@@ -353,6 +353,44 @@ def _yaml_load(content) -> dict:
     return result
 
 
+def locate_workflow(
+    path: Union[str, Path],
+    root_dir: Optional[Union[str, Path]] = None,
+    root_module: Optional[str] = None,
+) -> Tuple[str, Optional[str]]:
+    """Absolute path of a relative workflow file and the effective root module.
+
+    A relative `path` is resolved against a base directory. The base directory is
+    `root_dir`, or the directory of the `root_module` python package when
+    `root_dir` is not given. The effective root module is `root_module` when it
+    provides the base directory, else `None`.
+
+    :returns: absolute file path and the effective root module
+    """
+    if root_dir is not None:
+        # The explicit directory wins, so the module is ignored.
+        base_directory = root_dir
+        effective_root_module = None
+        if root_module is not None:
+            logger.warning(
+                "root_module %r is ignored because root_dir %r is provided",
+                root_module,
+                root_dir,
+            )
+    elif root_module is not None:
+        # No directory given: locate the workflow inside the module package.
+        base_directory = _package_path(root_module)
+        effective_root_module = root_module
+    else:
+        base_directory = None
+        effective_root_module = None
+
+    if base_directory is not None and not os.path.isabs(path):
+        path = os.path.join(base_directory, path)
+
+    return os.path.abspath(path), effective_root_module
+
+
 def _find_graph_path(
     path: Union[str, Path],
     root_dir: Optional[Union[str, Path]] = None,
@@ -376,16 +414,9 @@ def _find_graph_path(
     :returns: file path and graph identifier
     :raises: FileNotFoundError
     """
-    # From python module
-    if not root_dir and root_module:
-        root_dir = _package_path(root_module)
-    else:
-        root_module = None
-
-    # Absolute path
-    if not os.path.isabs(path) and root_dir:
-        path = os.path.join(root_dir, path)
-    path = os.path.abspath(path)
+    path, root_module = locate_workflow(
+        path, root_dir=root_dir, root_module=root_module
+    )
 
     if os.path.exists(path):
         graph_id = _graph_id_from_package_data_path(root_module, path)
