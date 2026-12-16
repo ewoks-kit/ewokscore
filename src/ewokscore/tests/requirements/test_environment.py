@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 
 from ...requirements import find_environment
+from ...requirements._pixi import PixiManager
+from ...requirements._pixi import _python
+from ...requirements._utils.files import write_files
 
 _INTERPRETERS = [
     ("linux", Path("bin", "python")),
@@ -46,15 +49,32 @@ def test_no_environment(tmp_path):
         (["test", "docs"], None),
     ],
 )
-def test_pixi_environments(names, expected, monkeypatch, tmp_path, caplog):
+@pytest.mark.skipif(PixiManager().version() is None, reason="pixi is not installed")
+def test_pixi_environments(names, expected, tmp_path, caplog):
     """A pixi workspace provides its only environment, or its default environment
-    with a warning when it has several.
+    with a warning when it has several. Pixi gives the environments of the
+    workspace.
     """
-    monkeypatch.setattr(sys, "platform", "linux")
+    features = "".join(f"[feature.{name}.dependencies]\n" for name in ("test", "docs"))
+    write_files(
+        tmp_path,
+        {
+            "pixi.toml": f"""[workspace]
+name = "workspace"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "win-64"]
+
+{features}
+[environments]
+test = ["test"]
+docs = ["docs"]
+"""
+        },
+    )
     envs = tmp_path / ".pixi" / "envs"
     for name in names:
-        python = envs / name / "bin" / "python"
-        python.parent.mkdir(parents=True)
+        python = _python(envs / name)
+        python.parent.mkdir(parents=True, exist_ok=True)
         python.touch()
 
     if expected is None:
