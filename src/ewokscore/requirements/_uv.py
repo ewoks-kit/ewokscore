@@ -168,12 +168,36 @@ class UvManager(BaseManager):
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
-        project = Path(sys.prefix).parent
-        files = read_files(project, _PYPROJECT_FILENAME, _LOCK_FILENAME)
-        if len(files) == 2:
-            return files
+        project = self._current_project()
+        if project is not None:
+            files = read_files(project, _PYPROJECT_FILENAME, _LOCK_FILENAME)
+            if len(files) == 2:
+                return files
         # No uv project: no files
         return super()._gather_files(distributions, python_version)
+
+    def _current_project(self) -> Optional[Path]:
+        """uv project of the current environment. Returns None when there is none.
+        The environment can be the `.venv` of the project or the environment that
+        `uv sync` uses for the project. The project is the workspace that uv finds
+        from the current directory (`uv workspace dir`)."""
+        prefix = Path(sys.prefix)
+        candidates = [prefix.parent]
+        try:
+            candidates.append(Path(self._check_output("workspace", "dir").strip()))
+        except RuntimeError:
+            # Not in a uv workspace, or uv before 0.10
+            pass
+        for project in candidates:
+            if not _is_project(project):
+                continue
+            prefixes = (
+                project / self.ENVIRONMENT_SUBDIR,
+                self._project_prefix(project),
+            )
+            if prefix.resolve() in [p.resolve() for p in prefixes]:
+                return project
+        return None
 
     def _files_from_distributions(
         self, distributions: Sequence[models.Distribution], python_version: str
