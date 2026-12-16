@@ -136,7 +136,7 @@ def get_requirements(graph: TaskGraph) -> BaseRequirements:
 
 
 def environment_name(graph: TaskGraph) -> str:
-    """Name of the python environment of a workflow: its identifier, or a hash of
+    """Default name of the workflow environment: the workflow identifier, or a hash of
     the workflow when it does not have one.
     """
     name = str(graph.graph_id)
@@ -157,7 +157,8 @@ def install_requirements(
     confirm: Optional[Callable[[str], None]] = None,
     native_dirs: bool = False,
 ) -> Environment:
-    """Install workflow requirements in a python environment.
+    """Install workflow requirements in a workflow environment, or in the current
+    python environment.
 
     The files of the package manager are installed when the requirements contain
     them. Otherwise, or when that installation fails, the python distributions of
@@ -229,13 +230,13 @@ def install_requirements(
             _assert_environment(location)
         if location.exists() and not remove:
             logger.warning(
-                "The python environment in '%s' already exists: the requirements "
+                "The workflow environment in '%s' already exists: the requirements "
                 "are installed in it",
                 location,
             )
-            destination = f"the existing python environment in '{location}'"
+            destination = f"the existing workflow environment in '{location}'"
         else:
-            destination = f"a new python environment in '{location}'"
+            destination = f"a new workflow environment in '{location}'"
 
     # The environment is created after the confirmation of the first installation
     native = manager.is_native(requirements, environment)
@@ -269,7 +270,8 @@ def install_requirements(
             if confirm is not None:
                 described = " and ".join(f"'{path}'" for path in paths)
                 confirm(
-                    f"This will remove the existing python environment in {described}."
+                    "This will remove the existing workflow environment in "
+                    f"{described}."
                 )
             for path in paths:
                 shutil.rmtree(path)

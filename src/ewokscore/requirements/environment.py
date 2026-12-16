@@ -25,7 +25,10 @@ ENVIRONMENT_SUBDIRS: Tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class Environment:
-    """Python environment a package manager creates, installs into and runs.
+    """Workflow environment: a python environment for a workflow, together with the
+    files of the package manager that describe it. For pip-venv and conda, it is
+    only the python environment. For uv and poetry, it is a project with its python
+    environment. For pixi, it is a workspace with one of its python environments.
 
     It has a location and a prefix. The prefix is the location or a directory
     inside it, except for poetry: poetry can keep the prefix of a project outside
