@@ -9,10 +9,15 @@ from typing import Iterator
 import pytest
 
 from ...requirements import find_environment
+from ...requirements import install_requirements
 from ...requirements._utils.files import write_files
+from ...requirements._utils.parse import parse_requirements
 from ...requirements._uv import UvManager
 from ...requirements.environment import Environment
+from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
+from .utils import assert_installed
+from .utils import manager_requirements
 
 
 @pytest.fixture
@@ -93,3 +98,32 @@ def test_is_active_uv_project(no_uv_environment, monkeypatch):
 
 def test_is_not_active(no_uv_environment):
     assert not UvManager().is_active()
+
+
+@pytest.mark.skipif(UvManager().version() is None, reason="uv is not installed")
+@pytest.mark.parametrize("native_dirs", [False, True])
+def test_install_with_project_environment(native_dirs, monkeypatch, tmp_path):
+    """`UV_PROJECT_ENVIRONMENT` moves the environment of a workflow out of the
+    project, only with `native_dirs`."""
+    elsewhere = tmp_path / "elsewhere"
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(elsewhere))
+    monkeypatch.chdir(tmp_path)
+    requirements = parse_requirements(
+        manager_requirements(
+            "uv", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=None if native_dirs else tmp_path / "envs",
+        manager_name="uv",
+        native_dirs=native_dirs,
+    )
+
+    assert_installed(environment, DISTRIBUTIONS)
+    expected = elsewhere if native_dirs else environment.location / ".venv"
+    assert environment.prefix == expected
+    assert elsewhere.exists() == native_dirs
+    assert find_environment(environment.location) == environment
