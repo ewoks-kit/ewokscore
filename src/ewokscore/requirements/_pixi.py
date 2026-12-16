@@ -123,6 +123,42 @@ class PixiManager(BaseManager):
         """The default environment of the pixi workspace in `location`."""
         return _workspace_environment(location, "default")
 
+    def find_environment(self, location: Union[str, Path]) -> Optional[Environment]:
+        """The only environment of the pixi workspace in `location`, or its default
+        environment when it has several. Returns None when there is none.
+
+        :raises ValueError: several environments and none is the default one
+        """
+        environments = {}
+        for prefix in sorted((Path(location) / ".pixi" / "envs").glob("*")):
+            environment = _workspace_environment(location, prefix.name)
+            if environment.exists():
+                environments[prefix.name] = environment
+        if not environments:
+            return None
+        if len(environments) == 1:
+            return list(environments.values())[0]
+        env_message = (
+            f"Several pixi environments found in '{location}': "
+            f"{', '.join(environments)}"
+        )
+        # Example of a path to pass, other than the default environment
+        named_env_paths = [
+            environment.prefix
+            for name, environment in environments.items()
+            if name != "default"
+        ]
+        example = f"for example '--env {named_env_paths[0]}'"
+        if "default" in environments:
+            logger.warning(
+                f"{env_message}\nUsing the default environment. To use another "
+                f"one, rerun with its path in --env, {example}"
+            )
+            return environments["default"]
+        raise ValueError(
+            f"{env_message}\nRerun with the path of one of them in --env, {example}"
+        )
+
     def files_environment(
         self, requirements: BaseRequirements, environment: Environment
     ) -> Environment:
