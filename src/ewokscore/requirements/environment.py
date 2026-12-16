@@ -18,7 +18,7 @@ EWOKS_ENVIRONMENTS_ROOT = Path("~", ".ewoks", "envs")
 """Default root directory of named environments."""
 
 ENVIRONMENT_SUBDIRS: Tuple[str, ...] = (
-    "",  # environment prefix, for example created by `python -m venv`
+    "",  # the location is the prefix, for example created by `python -m venv`
     ".venv",  # uv and poetry project
 )
 
@@ -30,14 +30,14 @@ class Environment:
     only the python environment. For uv and poetry, it is a project with its python
     environment. For pixi, it is a workspace with one of its python environments.
 
-    It has a location and a prefix. The prefix is the location or a directory
-    inside it, except for poetry: poetry can keep the prefix of a project outside
-    the project, in `virtualenvs.path`.
+    It has a location and a prefix. The location is the directory with the files of
+    the package manager. The prefix is the root directory of the python environment.
     """
 
     location: Path
-    """Directory that ewoks installs in or runs from: a python environment (pip-venv,
-    conda), a project (uv, poetry) or a workspace (pixi)."""
+    """Directory with the files of the package manager, for example `pyproject.toml`:
+    the project directory (uv, poetry) or the workspace directory (pixi). For
+    pip-venv and conda, it is the prefix."""
 
     python: Path
     """Python interpreter of the environment."""
