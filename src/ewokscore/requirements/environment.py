@@ -106,9 +106,14 @@ class Environment:
 
     @property
     def prefix(self) -> Path:
-        """Directory of the python interpreter and the installed distributions: the
-        location, a directory inside it (for example `.venv`) or, for poetry, a
-        directory outside it.
+        """Root directory of the python environment. It contains the python
+        interpreter and the installed distributions. In a running python interpreter,
+        `sys.prefix` gives the prefix.
+
+        For pip-venv and conda, the prefix is the location. For uv and poetry, it is
+        the `.venv` directory in the location. For pixi, it is the `.pixi/envs/<name>`
+        directory in the location. Poetry can also put the prefix in a subdirectory
+        of the directory that `poetry config virtualenvs.path` shows.
         """
         directory = self.python.parent
         if directory.name in ("bin", "Scripts"):
@@ -177,7 +182,7 @@ def python_executable(prefix: Path) -> Path:
 
 
 def _interpreters() -> Tuple[Path, ...]:
-    """Interpreter locations inside an environment prefix, the first one being where
+    """Interpreter paths relative to an environment prefix, the first one being where
     a virtual environment has it. On Windows the other environments (a python
     installation, conda and pixi) have it in the prefix itself.
     """
