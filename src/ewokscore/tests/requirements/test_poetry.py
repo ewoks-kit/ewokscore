@@ -119,9 +119,11 @@ def test_create_environment_location(native_dirs, tmp_path):
 
 @pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
 @pytest.mark.parametrize("native_dirs", [False, True])
-def test_install_without_virtualenv_creation(native_dirs, monkeypatch, tmp_path):
+def test_install_without_virtualenv_creation(
+    native_dirs, monkeypatch, tmp_path, caplog
+):
     """The workflow gets its own environment, also when the poetry configuration
-    says to use the current environment."""
+    says to use the current environment. A warning says so."""
     monkeypatch.setenv("POETRY_VIRTUALENVS_CREATE", "false")
     monkeypatch.chdir(tmp_path)
     requirements = parse_requirements(
@@ -144,3 +146,4 @@ def test_install_without_virtualenv_creation(native_dirs, monkeypatch, tmp_path)
     else:
         assert environment.prefix == tmp_path / "environment" / ".venv"
     assert_installed(environment, DISTRIBUTIONS)
+    assert "'virtualenvs.create = false' is ignored" in caplog.text

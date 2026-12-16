@@ -131,6 +131,12 @@ class PoetryManager(BaseManager):
         # The project that poetry attaches the environment to. Its python version
         # is not constrained yet: the requirements provide it when they are installed.
         write_files(location, {poetry_project.PYPROJECT_FILENAME: _pyproject([], "")})
+        create = self._check_output("-C", location, "config", "virtualenvs.create")
+        if create.strip() == "false":
+            logger.warning(
+                "The poetry configuration 'virtualenvs.create = false' is ignored: "
+                "a workflow always gets a new environment"
+            )
         self._check_call(
             "-C",
             location,
