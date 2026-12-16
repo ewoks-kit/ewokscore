@@ -84,7 +84,7 @@ class PipVenvManager(BaseManager):
         :raises RuntimeError: creation failed
         """
         environment = self.environment(location)
-        create_venv(self._cmd_args[0], environment.prefix, python_version)
+        create_venv(self._cmd_args[0], environment.prefix)
         return environment
 
     def _gather_files(

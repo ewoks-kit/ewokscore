@@ -175,21 +175,10 @@ def interpreter_version(python: Union[str, Path]) -> str:
     ).strip()
 
 
-def create_venv(
-    base_python: Union[str, Path], prefix: Path, python_version: Optional[str] = None
-) -> None:
-    """Create a virtual environment with the `venv` module, which cannot provide
-    another python version than the one of the interpreter that creates it.
+def create_venv(base_python: Union[str, Path], prefix: Path) -> None:
+    """Create a virtual environment with the `venv` module. It has the python
+    version of the base interpreter.
 
     :raises RuntimeError: creation failed
     """
-    if python_version:
-        base_version = interpreter_version(base_python)
-        if python_version != base_version:
-            logger.warning(
-                "'venv' cannot provide python %s: creating the environment with "
-                "python %s instead",
-                python_version,
-                base_version,
-            )
     process.check_call(base_python, "-m", "venv", prefix)

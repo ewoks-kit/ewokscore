@@ -267,6 +267,7 @@ def install_requirements(
             shutil.rmtree(location)
         if remove or not environment.exists():
             environment = manager.create_environment(location, python_version)
+        _warn_other_python(python_version, environment)
 
     installed = False
     if native:
@@ -313,6 +314,22 @@ def _assert_environment(location: Path) -> None:
             f"'{location}' is not a python environment: remove it yourself to "
             "create an environment there"
         ) from None
+
+
+def _warn_other_python(python_version: Optional[str], environment: Environment) -> None:
+    """Warn when the environment does not have the requested python version."""
+    if not python_version or not environment.exists():
+        return
+    actual = environment.python_version()
+    requested = python_version.split(".")
+    if actual.split(".")[: len(requested)] != requested:
+        logger.warning(
+            "The environment has python %s instead of python %s: the requirements "
+            "are installed for python %s",
+            actual,
+            python_version,
+            actual,
+        )
 
 
 def _confirm(

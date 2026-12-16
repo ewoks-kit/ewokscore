@@ -27,7 +27,6 @@ from ._utils.files import temporary_files
 from ._utils.files import write_files
 from ._utils.metadata import models
 from .environment import Environment
-from .environment import interpreter_version
 
 logger = logging.getLogger(__name__)
 
@@ -221,16 +220,7 @@ def _base_python(python_version: Optional[str]) -> Path:
     if not python_version or python_version == platform.python_version():
         return Path(sys.executable)
     major_minor = ".".join(python_version.split(".")[:2])
-    python = Path(shutil.which(f"python{major_minor}") or sys.executable)
-    version = interpreter_version(python)
-    if version != python_version:
-        logger.warning(
-            "poetry cannot provide python %s: creating the environment with "
-            "python %s instead",
-            python_version,
-            version,
-        )
-    return python
+    return Path(shutil.which(f"python{major_minor}") or sys.executable)
 
 
 def _version_tuple(version: str) -> Tuple[int, ...]:
