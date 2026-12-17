@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The JSON schema of `EwoksGraph` describes node id types, link attribute constraints and workflow parameter schemas.
 - Requires pydantic 2.9 or newer.
+- Graph schema 1.5: the `requirements` attribute groups the runtime, the bootstrap
+  distributions and the distributions of each language. For python they are under
+  the `python` key. The date when the requirements were generated is stored in
+  `created`.
 
 ### Fixed
 

@@ -7,8 +7,7 @@ from typing import Dict
 def unknown_requirements() -> Dict[str, Any]:
     return dict(
         system=_unknown_system_metadata(),
-        python=_unknown_python_metadata(),
-        distributions=list(),
+        python={**_unknown_python_metadata(), "distributions": list()},
     )
 
 

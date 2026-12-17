@@ -54,6 +54,45 @@ def test_non_existing_version():
         load_graph({"graph": {"id": "test", "schema_version": "99999.0"}})
 
 
+def test_requirements_migrated_from_v1_4_to_v1_5():
+    """v1.5 groups distributions and bootstrap under the `python` key."""
+    requirements = {
+        "system": {
+            "system": "",
+            "release": "",
+            "version": "",
+            "machine": "",
+            "processor": "",
+        },
+        "python": {
+            "version": "3.12.11",
+            "implementation": "",
+            "compiler": "",
+            "build": "",
+        },
+        "distributions": [{"name": "networkx", "version": "3.4.2"}],
+        "bootstrap": {"distributions": {"ewoks": "7.0.0"}},
+        "manager": {"name": "uv", "version": "0.9.5", "files": {}},
+    }
+    graph = load_graph(
+        {
+            "graph": {
+                "id": "test",
+                "schema_version": "1.4",
+                "requirements": requirements,
+            }
+        }
+    )
+    migrated = graph.graph.graph["requirements"]
+    assert "distributions" not in migrated
+    assert "bootstrap" not in migrated
+    assert migrated["python"]["distributions"] == [
+        {"name": "networkx", "version": "3.4.2"}
+    ]
+    assert migrated["python"]["bootstrap"] == {"ewoks": "7.0.0"}
+    assert graph.graph.graph["schema_version"] == LATEST_VERSION
+
+
 def assert_load(adict: dict):
     assert load_graph(adict).graph.graph["schema_version"] == LATEST_VERSION
 

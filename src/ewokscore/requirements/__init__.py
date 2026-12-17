@@ -24,7 +24,6 @@ from ._utils.detect import get_installer
 from ._utils.detect import get_manager
 from ._utils.metadata import last_resort
 from ._utils.metadata.from_python import current_requirements
-from ._utils.metadata.models import BootstrapInfo
 from .environment import EWOKS_ENVIRONMENTS_ROOT
 from .environment import Environment
 
@@ -96,10 +95,9 @@ def generate_requirements(
     """
     requirements = _gather_requirements(manager_name, manager_command)
     if bootstrap:
-        requirements = requirements.model_copy(
-            update={"bootstrap": BootstrapInfo(distributions=bootstrap)}
-        )
-    return requirements.model_dump()
+        python = requirements.python.model_copy(update={"bootstrap": dict(bootstrap)})
+        requirements = requirements.model_copy(update={"python": python})
+    return requirements.model_dump(mode="json")
 
 
 @lru_cache
@@ -361,7 +359,7 @@ if __name__ == "__main__":
     ].splitlines()
 
     dists_freeze = requirements_txt.distributions_requirements(
-        requirements.distributions
+        requirements.python.distributions
     )
     dists_freeze = [s for s in dists_freeze if not s.startswith("#")]
 

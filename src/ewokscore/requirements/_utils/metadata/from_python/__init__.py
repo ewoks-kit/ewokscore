@@ -23,8 +23,7 @@ def current_requirements() -> Dict[str, Any]:
     ]
     return dict(
         system=_system_metadata(),
-        python=_python_metadata(),
-        distributions=distributions,
+        python={**_python_metadata(), "distributions": distributions},
     )
 
 

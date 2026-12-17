@@ -1,18 +1,9 @@
 from typing import Dict
+from typing import List
 from typing import Optional
 
 from pydantic import BaseModel
 from pydantic import Field
-
-
-class BootstrapInfo(BaseModel):
-    distributions: Dict[str, str] = Field(
-        description=(
-            "Version of each distribution needed to load the workflow and install "
-            "its requirements."
-        ),
-        examples=[{"ewoks": "7.0.0", "ewoksorange": "6.0.0"}],
-    )
 
 
 class SystemInfo(BaseModel):
@@ -39,6 +30,22 @@ class PythonInfo(BaseModel):
     build: str = Field(
         description="Build number and date of the python interpreter.",
         examples=["main, Jun 11 2025 10:57:12"],
+    )
+    bootstrap: Dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Version of each distribution needed to load the workflow and install "
+            "its requirements."
+        ),
+        examples=[{"ewoks": "7.0.0", "ewoksorange": "6.0.0"}],
+    )
+    distributions: List["Distribution"] = Field(
+        default_factory=list,
+        description=(
+            "Installed python distributions. Any package manager can reproduce the "
+            "environment with the files of the package manager that generated the "
+            "requirements."
+        ),
     )
 
 
