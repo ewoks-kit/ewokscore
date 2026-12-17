@@ -1,5 +1,6 @@
 """Tests that apply to all package managers."""
 
+from pathlib import Path
 from typing import Iterator
 
 import pytest
@@ -11,6 +12,7 @@ from ...requirements import generate_requirements
 from ...requirements import install_requirements
 from ...requirements._utils import base_manager
 from ...requirements._utils import detect
+from ...requirements._utils import process
 from ...requirements._utils._supported import get_supported_managers
 from ...requirements._utils.detect import get_in_place_installer
 from ...requirements._utils.detect import get_manager
@@ -245,6 +247,41 @@ def test_install_existing_environment(manager_case, env_root):
 
     assert marker.exists()
     assert_installed(environment, DISTRIBUTIONS)
+
+
+@pytest.mark.parametrize(
+    "variable,value",
+    [
+        ("PIP_USER", "1"),
+        ("PIP_CONFIG_FILE", "[global]\ntarget = {tmp_path}/target\n"),
+        ("PIP_CONFIG_FILE", "[install]\nprefix = {tmp_path}/prefix\n"),
+    ],
+    ids=["user", "target", "prefix"],
+)
+def test_install_with_pip_location_config(
+    manager_case, env_root, tmp_path, monkeypatch, variable, value
+):
+    """The distributions are installed in the environment, also when the pip
+    configuration says to install elsewhere."""
+    if variable == "PIP_CONFIG_FILE":
+        config_file = tmp_path / "pip.conf"
+        config_file.write_text(value.format(tmp_path=tmp_path))
+        value = str(config_file)
+    monkeypatch.setenv(variable, value)
+    requirements = _requirements(manager_case, native=False)
+
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=env_root,
+        manager_name=manager_case.NAME,
+        manager_command=manager_case.command(),
+    )
+
+    module = process.check_output(
+        environment.python, "-c", "import six; print(six.__file__)"
+    )
+    assert environment.prefix in Path(module.strip()).parents
 
 
 def test_install_not_confirmed(fast_manager_case, env_root):
