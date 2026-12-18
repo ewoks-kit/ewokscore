@@ -1,5 +1,6 @@
 """Tests specific to the pixi package manager."""
 
+import json
 import sys
 
 import pytest
@@ -122,6 +123,19 @@ def test_manifest():
     for dist in DISTRIBUTIONS:
         assert f'"{dist.name}" = "=={dist.version}"' in manifest
     assert "platforms = [" in manifest
+
+
+@pytest.mark.skipif(PixiManager().version() is None, reason="pixi is not installed")
+@pytest.mark.parametrize("channels", [None, ["esrf-bcu", "conda-forge"]])
+def test_manifest_channels(channels, monkeypatch, tmp_path):
+    """The channels of a new workspace are the default channels of pixi."""
+    config = f"default-channels = {json.dumps(channels)}\n" if channels else ""
+    write_files(tmp_path, {"config.toml": config})
+    monkeypatch.setenv("PIXI_HOME", str(tmp_path))
+
+    manifest = PixiManager()._manifest(REQUIREMENTS, PYTHON_VERSION)
+
+    assert f"channels = {json.dumps(channels or ['conda-forge'])}" in manifest
 
 
 def test_version_not_available():
