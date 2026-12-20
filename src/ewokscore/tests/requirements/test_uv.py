@@ -8,10 +8,15 @@ from typing import Iterator
 
 import pytest
 
+from ...requirements import install_requirements
 from ...requirements._utils.files import write_files
+from ...requirements._utils.parse import parse_requirements
 from ...requirements._uv import UvManager
 from ...requirements.environment import Environment
+from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
+from .utils import assert_installed
+from .utils import manager_requirements
 
 
 @pytest.fixture
@@ -92,3 +97,28 @@ def test_is_active_uv_project(no_uv_environment, monkeypatch):
 
 def test_is_not_active(no_uv_environment):
     assert not UvManager().is_active()
+
+
+@pytest.mark.skipif(UvManager().version() is None, reason="uv is not installed")
+def test_install_in_workspace(tmp_path):
+    """A workflow environment inside a uv workspace is not a member of it."""
+    write_files(
+        tmp_path,
+        {
+            "pyproject.toml": '[project]\nname = "workspace"\nversion = "0"\n'
+            '[tool.uv.workspace]\nmembers = ["*"]\n'
+        },
+    )
+    requirements = parse_requirements(
+        manager_requirements(
+            "uv", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+    environment = install_requirements(
+        requirements, env_name="environment", env_root=tmp_path, manager_name="uv"
+    )
+
+    assert environment.prefix == tmp_path / "environment" / ".venv"
+    assert_installed(environment, DISTRIBUTIONS)
+    assert not (tmp_path / "uv.lock").exists()
