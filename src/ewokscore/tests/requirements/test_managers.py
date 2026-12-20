@@ -331,7 +331,7 @@ def test_install_existing_environment_other_python(
         manager_command=fast_manager_case.command(),
     )
 
-    assert (f"instead of python {stored}:" in caplog.text) == other_python
+    assert (f"instead of Python {stored}:" in caplog.text) == other_python
 
 
 def test_install_not_confirmed(fast_manager_case, env_root):
