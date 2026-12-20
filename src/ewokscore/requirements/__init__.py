@@ -280,6 +280,7 @@ def install_requirements(
                 )
             else:
                 environment = manager.create_environment(location, python_version)
+        _warn_about_python_mismatch(python_version, environment)
 
     installed = False
     if native:
@@ -326,6 +327,24 @@ def _assert_environment(location: Path) -> None:
             f"'{location}' is not a python environment: remove it yourself to "
             "create an environment there"
         ) from None
+
+
+def _warn_about_python_mismatch(
+    python_version: Optional[str], environment: Environment
+) -> None:
+    """Warn when the environment does not have the requested python version."""
+    if not python_version or not environment.exists():
+        return
+    actual = environment.python_version()
+    requested = python_version.split(".")
+    if actual.split(".")[: len(requested)] != requested:
+        logger.warning(
+            "The environment has Python %s instead of Python %s: the requirements "
+            "are installed for Python %s",
+            actual,
+            python_version,
+            actual,
+        )
 
 
 def _confirm(
