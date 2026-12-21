@@ -5,8 +5,10 @@ import platform
 import re
 import shutil
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict
+from typing import Iterator
 from typing import List
 from typing import Literal
 from typing import Mapping
@@ -72,6 +74,7 @@ class PoetryManager(BaseManager):
     REQUIREMENTS_MODEL = PoetryRequirements
     COMMAND_EXAMPLE = "poetry"
     ENVIRONMENT_SUBDIR = ".venv"
+    CAN_INSTALL_IN_PLACE = True
 
     def __init__(self, *command: str) -> None:
         if not command:
@@ -130,6 +133,7 @@ class PoetryManager(BaseManager):
         # The project that poetry attaches the environment to. Its python version
         # is not constrained yet: the requirements provide it when they are installed.
         write_files(location, {poetry_project.PYPROJECT_FILENAME: _pyproject([], "")})
+        self._warn_create_override(location, create=True)
         self._check_call(
             "-C",
             location,
@@ -139,6 +143,23 @@ class PoetryManager(BaseManager):
             extra_env=poetry_project.python_env(sys.executable, in_project=in_project),
         )
         return self.environment(location)
+
+    def _warn_create_override(self, project: Path, create: bool) -> None:
+        """Warn when the poetry configuration differs from the `virtualenvs.create`
+        value that ewoks uses."""
+        output = self._check_output("-C", project, "config", "virtualenvs.create")
+        if (output.strip() != "false") == create:
+            return
+        if create:
+            logger.warning(
+                "The poetry configuration 'virtualenvs.create = false' is ignored: "
+                "a workflow always gets a new environment"
+            )
+        else:
+            logger.warning(
+                "The poetry configuration 'virtualenvs.create = true' is ignored: "
+                "the requirements are installed in the current python environment"
+            )
 
     def environment(self, location: Union[str, Path]) -> Environment:
         """Environment of the project at this location. The prefix is the `.venv`
@@ -187,14 +208,16 @@ class PoetryManager(BaseManager):
     def _install_files(
         self, files: Mapping[str, str], environment: Environment
     ) -> None:
-        write_files(environment.location, files)
-        self._check_call(
-            "-C",
-            environment.location,
-            "install",
-            "--no-root",
-            extra_env=_environment_env(environment),
-        )
+        if not _is_current(environment):
+            write_files(environment.location, files)
+        with self._project(environment, files) as directory:
+            self._check_call(
+                "-C",
+                directory,
+                "install",
+                "--no-root",
+                extra_env=_environment_env(environment),
+            )
 
     def _add_distributions(
         self,
@@ -202,13 +225,41 @@ class PoetryManager(BaseManager):
         environment: Environment,
         specifiers: Sequence[str],
     ) -> None:
+        files = {}
+        if _is_current(environment):
+            files = self._requirements_files(requirements, environment)
         # Versions can change when the project does not pin them
-        self._check_call(
-            "-C",
-            environment.location,
-            "add",
-            *specifiers,
-            extra_env=_environment_env(environment),
+        with self._project(environment, files) as directory:
+            self._check_call(
+                "-C",
+                directory,
+                "add",
+                *specifiers,
+                extra_env=_environment_env(environment),
+            )
+
+    @contextmanager
+    def _project(
+        self, environment: Environment, files: Mapping[str, str]
+    ) -> Iterator[Path]:
+        """Directory of the poetry project to run commands on. The current python
+        environment has no project: its files are in a temporary directory."""
+        if not _is_current(environment):
+            yield environment.location
+            return
+        with temporary_files(files) as directory:
+            self._warn_create_override(directory, create=False)
+            yield directory
+
+    def _requirements_files(
+        self, requirements: BaseRequirements, environment: Environment
+    ) -> Dict[str, str]:
+        """Files of the requirements, or files generated from their distributions
+        when they provide none."""
+        if requirements.manager.files:
+            return requirements.manager.files
+        return self._files_from_distributions(
+            requirements.distributions, environment.python_version()
         )
 
 
@@ -242,10 +293,18 @@ def _version_tuple(version: str) -> Tuple[int, ...]:
     return tuple(int(part) for part in version.split(".") if part.isdigit())
 
 
+def _is_current(environment: Environment) -> bool:
+    """The environment is the current python environment, in which poetry
+    installs in place."""
+    return environment == Environment.current()
+
+
 def _environment_env(environment: Environment) -> Dict[str, Optional[str]]:
     """Variables for poetry commands on the project of this environment."""
     in_project = environment.prefix == environment.location / ".venv"
-    return poetry_project.python_env(environment.python, in_project=in_project)
+    return poetry_project.python_env(
+        environment.python, in_project=in_project, in_place=_is_current(environment)
+    )
 
 
 def _is_project(directory: Path) -> bool:
