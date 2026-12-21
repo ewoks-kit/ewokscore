@@ -147,3 +147,56 @@ def test_install_without_virtualenv_creation(
         assert environment.prefix == tmp_path / "environment" / ".venv"
     assert_installed(environment, DISTRIBUTIONS)
     assert "'virtualenvs.create = false' is ignored" in caplog.text
+
+
+@pytest.fixture
+def current_environment(monkeypatch, tmp_path):
+    """A venv that is the current python environment."""
+    prefix = tmp_path / "current"
+    venv.create(prefix)
+    monkeypatch.setenv("VIRTUAL_ENV", str(prefix))
+    monkeypatch.setattr(sys, "prefix", str(prefix))
+    monkeypatch.setattr(sys, "executable", str(prefix / "bin" / "python"))
+    return Environment.current()
+
+
+def _requirements():
+    return parse_requirements(
+        manager_requirements(
+            "poetry", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+@pytest.mark.parametrize("create", ["true", "false"])
+def test_install_in_place(create, current_environment, monkeypatch, caplog):
+    """The requirements are installed in the current python environment, also when
+    the poetry configuration says to create one. A warning says so when ewoks
+    overrides the configuration."""
+    if create == "false":
+        monkeypatch.setenv("POETRY_VIRTUALENVS_CREATE", "false")
+    else:
+        monkeypatch.delenv("POETRY_VIRTUALENVS_CREATE", raising=False)
+
+    environment = install_requirements(_requirements(), manager_name="poetry")
+
+    assert environment == current_environment
+    assert_installed(environment, DISTRIBUTIONS)
+    assert ("'virtualenvs.create = true' is ignored" in caplog.text) == (
+        create == "true"
+    )
+
+
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+def test_add_distributions_in_place(current_environment):
+    """A distribution is added to the current python environment."""
+    requirements = _requirements()
+    install_requirements(requirements, manager_name="poetry")
+
+    PoetryManager().ensure_distributions(
+        requirements, current_environment, ["zipp==3.19.2"]
+    )
+
+    assert current_environment.distribution_version("zipp") == "3.19.2"
+    assert_installed(current_environment, DISTRIBUTIONS)
