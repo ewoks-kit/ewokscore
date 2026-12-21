@@ -13,6 +13,7 @@ from ...requirements._poetry import _pyproject
 from ...requirements._utils.files import write_files
 from ...requirements._utils.parse import parse_requirements
 from ...requirements.environment import Environment
+from ...requirements.environment import python_executable
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
@@ -156,7 +157,7 @@ def current_environment(monkeypatch, tmp_path):
     venv.create(prefix)
     monkeypatch.setenv("VIRTUAL_ENV", str(prefix))
     monkeypatch.setattr(sys, "prefix", str(prefix))
-    monkeypatch.setattr(sys, "executable", str(prefix / "bin" / "python"))
+    monkeypatch.setattr(sys, "executable", str(python_executable(prefix)))
     return Environment.current()
 
 

@@ -65,7 +65,7 @@ def python_env(
     if in_place:
         # Poetry finds the current environment through `VIRTUAL_ENV` (venv) or
         # `CONDA_PREFIX` (conda), which stays set.
-        env["VIRTUAL_ENV"] = str(Path(python).parent.parent)
+        env["VIRTUAL_ENV"] = sys.prefix
         env["POETRY_VIRTUALENVS_CREATE"] = "false"
         return env
 
