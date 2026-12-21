@@ -259,7 +259,7 @@ class PoetryManager(BaseManager):
         if requirements.manager.files:
             return requirements.manager.files
         return self._files_from_distributions(
-            requirements.distributions, environment.python_version()
+            requirements.python.distributions, environment.python_version()
         )
 
 
