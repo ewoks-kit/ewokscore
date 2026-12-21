@@ -76,7 +76,7 @@ def assert_in_graph_requirements(graph: TaskGraph, *distribution_names) -> None:
     assert "requirements" in graph.graph.graph, "no requirements"
     requirements = parse_requirements(graph.graph.graph["requirements"])
 
-    existing = {distribution.name for distribution in requirements.distributions}
+    existing = {distribution.name for distribution in requirements.python.distributions}
     not_existing = set(distribution_names) - existing
     assert not not_existing, f"{sorted(not_existing)} not in requirements"
 
@@ -102,8 +102,8 @@ def current_metadata(
             "implementation": "",
             "compiler": "",
             "build": "",
+            "distributions": distributions,
         },
-        "distributions": distributions,
     }
 
 
@@ -127,8 +127,9 @@ def manager_requirements(
             "implementation": "",
             "compiler": "",
             "build": "",
+            "bootstrap": dict(),
+            "distributions": [dist.model_dump() for dist in distributions or list()],
         },
-        "distributions": [dist.model_dump() for dist in distributions or list()],
         "manager": {
             "name": manager_name,
             "version": "",

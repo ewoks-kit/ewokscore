@@ -167,7 +167,9 @@ class UvManager(BaseManager):
             self._check_call("add", "--project", environment.location, *specifiers)
             return
 
-        constraints = requirements_txt.version_constraints(requirements.distributions)
+        constraints = requirements_txt.version_constraints(
+            requirements.python.distributions
+        )
         if not constraints:
             self._pip_install(environment, *specifiers)
             return
