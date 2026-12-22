@@ -9,6 +9,7 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
+from typing import Union
 
 from pydantic import Field
 
@@ -186,7 +187,9 @@ class UvManager(BaseManager):
             "sync", "--frozen", "--no-install-project", "--project", location
         )
 
-    def _pip_install(self, environment: Environment, *arguments: str) -> None:
+    def _pip_install(
+        self, environment: Environment, *arguments: Union[str, Path]
+    ) -> None:
         self._check_call(
             "pip",
             "install",

@@ -84,19 +84,21 @@ class PixiManager(BaseManager):
 
     def _check_output(
         self,
-        *args: Union[str, Path],
+        *arguments: Union[str, Path],
         extra_env: Optional[Mapping[str, Optional[str]]] = None,
     ) -> str:
         return super()._check_output(
-            *args, extra_env=_with_cache_dir(self._cmd_args, extra_env)
+            *arguments, extra_env=_with_cache_dir(self._cmd_args, extra_env)
         )
 
     def _check_call(
         self,
-        *args: Union[str, Path],
+        *arguments: Union[str, Path],
         extra_env: Optional[Mapping[str, Optional[str]]] = None,
     ) -> None:
-        super()._check_call(*args, extra_env=_with_cache_dir(self._cmd_args, extra_env))
+        super()._check_call(
+            *arguments, extra_env=_with_cache_dir(self._cmd_args, extra_env)
+        )
 
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""

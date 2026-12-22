@@ -302,14 +302,14 @@ class BaseManager:
         # The python of the environment can differ from the python of the
         # requirements, for example when the package manager cannot provide it.
         if environment.exists():
-            python_version = environment.python_version()
+            _python_version = environment.python_version()
         elif requirements.python.version:
-            python_version = requirements.python.version
+            _python_version: str = requirements.python.version
         elif not python_version:
-            python_version = platform.python_version()
+            _python_version = platform.python_version()
         try:
             files = self._files_from_distributions(
-                requirements.python.distributions, python_version
+                requirements.python.distributions, _python_version
             )
             self._install_files(files, environment)
         except Exception as ex:
@@ -417,14 +417,14 @@ class BaseManager:
 
     def _check_output(
         self,
-        *args: Union[str, Path],
+        *arguments: Union[str, Path],
         extra_env: Optional[Mapping[str, Optional[str]]] = None,
     ) -> str:
-        return process.check_output(*self._cmd_args, *args, extra_env=extra_env)
+        return process.check_output(*self._cmd_args, *arguments, extra_env=extra_env)
 
     def _check_call(
         self,
-        *args: Union[str, Path],
+        *arguments: Union[str, Path],
         extra_env: Optional[Mapping[str, Optional[str]]] = None,
     ) -> None:
-        process.check_call(*self._cmd_args, *args, extra_env=extra_env)
+        process.check_call(*self._cmd_args, *arguments, extra_env=extra_env)
