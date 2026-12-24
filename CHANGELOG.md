@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ewokscore.requirements`: install with pixi and a given python version when the requirements have no python version.
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
 - The label of a node with the integer id `12` is `12`, not `1:2`.

@@ -5,14 +5,17 @@ import sys
 
 import pytest
 
+from ...requirements import install_requirements
 from ...requirements._commands import pixi
 from ...requirements._pixi import PixiManager
 from ...requirements._pixi import PixiRequirements
 from ...requirements._utils.conda_channel import python_specifier
 from ...requirements._utils.files import write_files
+from ...requirements._utils.parse import parse_requirements
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
+from .utils import assert_installed
 from .utils import manager_requirements
 
 
@@ -162,3 +165,22 @@ def test_cache_dir_fallback(command, monkeypatch, tmp_path):
     version = pixi.version((sys.executable, str(script), command))
 
     assert version == ("1.0" if command == "pixi-does-not-exist" else "0.0")
+
+
+@pytest.mark.skipif(PixiManager().version() is None, reason="pixi is not installed")
+def test_install_python_version(tmp_path):
+    """The given python version is used when the requirements have none."""
+    requirements = parse_requirements(
+        manager_requirements("pixi", distributions=DISTRIBUTIONS)
+    )
+
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=tmp_path,
+        manager_name="pixi",
+        python_version="3.11",
+    )
+
+    assert environment.python_version().startswith("3.11.")
+    assert_installed(environment, DISTRIBUTIONS)
