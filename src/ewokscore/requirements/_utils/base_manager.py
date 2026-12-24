@@ -99,7 +99,8 @@ class BaseRequirements(models.BaseModel):
     def __distributions_info__(self) -> str:
         """The installed python distributions."""
         distributions = "\n  ".join(
-            f"{dist.name}=={dist.version}" for dist in self.python.distributions
+            dist.requirement or f"{dist.name}=={dist.version}"
+            for dist in self.python.distributions
         )
         return f"Distributions:\n  {distributions}"
 

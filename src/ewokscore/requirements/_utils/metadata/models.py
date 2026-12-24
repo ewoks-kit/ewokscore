@@ -4,6 +4,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 from pydantic import Field
+from pydantic.json_schema import SkipJsonSchema
 
 
 class SystemInfo(BaseModel):
@@ -100,4 +101,12 @@ class Distribution(BaseModel):
         default=None,
         description="Tool that installed the distribution.",
         examples=["pip", "uv", "conda"],
+    )
+    requirement: SkipJsonSchema[Optional[str]] = Field(
+        default=None,
+        exclude=True,
+        description=(
+            "PEP 508 requirement with extras or a version range, from a list of "
+            "requirements. Never saved."
+        ),
     )

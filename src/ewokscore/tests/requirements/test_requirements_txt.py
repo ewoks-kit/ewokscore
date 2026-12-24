@@ -211,6 +211,25 @@ def test_distribution_from_requirement(requirement, expected):
     assert distribution.model_dump(exclude_none=True) == expected
 
 
+@pytest.mark.parametrize(
+    "requirement",
+    [
+        "mypackage",
+        "mypackage==1.0",
+        "mypackage<2,>=1.0",
+        "mypackage[extra]",
+        "mypackage[extra]==1.0",
+        "mypackage[extra] @ git+https://host/repo.git@123",
+    ],
+)
+def test_requirement_is_kept(requirement):
+    """The extras and version range of a requirement are installed."""
+    distribution = requirements_txt.distribution_from_requirement(requirement)
+
+    assert distribution is not None
+    assert requirements_txt.manifest_requirements([distribution]) == [requirement]
+
+
 def test_distribution_from_invalid_requirement(caplog):
     assert (
         requirements_txt.distribution_from_requirement("git+https://host/repo") is None

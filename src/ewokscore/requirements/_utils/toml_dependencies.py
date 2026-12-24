@@ -5,8 +5,10 @@ use the same syntax.
 
 import json
 import logging
+from typing import Dict
 from typing import List
 from typing import Sequence
+from typing import Union
 
 from packaging.requirements import InvalidRequirement
 from packaging.requirements import Requirement
@@ -28,14 +30,25 @@ def dependency_lines(requirements: Sequence[str]) -> List[str]:
 
 
 def _specification(requirement: Requirement) -> str:
-    """Version, URL or git reference of a dependency."""
+    """Version, URL or git reference of a dependency, with its extras."""
+    fields: Dict[str, Union[str, List[str]]]
     if requirement.url:
-        if requirement.url.startswith("git+"):
-            url, _, revision = requirement.url[len("git+") :].rpartition("@")
-            if url:
-                return f"{{ git = {json.dumps(url)}, rev = {json.dumps(revision)} }}"
-            return f"{{ git = {json.dumps(revision)} }}"
-        return f"{{ url = {json.dumps(requirement.url)} }}"
-    if requirement.specifier:
-        return json.dumps(str(requirement.specifier))
-    return '"*"'
+        fields = _reference(requirement.url)
+    else:
+        fields = {"version": str(requirement.specifier) or "*"}
+        if not requirement.extras:
+            return json.dumps(fields["version"])
+    if requirement.extras:
+        fields["extras"] = sorted(requirement.extras)
+    items = ", ".join(f"{key} = {json.dumps(value)}" for key, value in fields.items())
+    return f"{{ {items} }}"
+
+
+def _reference(url: str) -> Dict[str, Union[str, List[str]]]:
+    """URL or git reference of a dependency."""
+    if not url.startswith("git+"):
+        return {"url": url}
+    repository, _, revision = url[len("git+") :].rpartition("@")
+    if repository:
+        return {"git": repository, "rev": revision}
+    return {"git": revision}

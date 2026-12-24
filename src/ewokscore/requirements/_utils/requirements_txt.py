@@ -102,8 +102,14 @@ def distribution_from_requirement(requirement: str) -> Optional[models.Distribut
             version = specifier.version
             break
 
+    # The name and version of a distribution cannot express these
+    is_range = bool(parsed.specifier) and not version
+    original = requirement if parsed.extras or is_range else None
+
     if not parsed.url:
-        return models.Distribution(name=parsed.name, version=version)
+        return models.Distribution(
+            name=parsed.name, version=version, requirement=original
+        )
 
     if parsed.url.startswith(_GIT_URL_PREFIX):
         url, separator, commit = parsed.url[len(_GIT_URL_PREFIX) :].rpartition("@")
@@ -112,11 +118,15 @@ def distribution_from_requirement(requirement: str) -> Optional[models.Distribut
                 name=parsed.name,
                 version=version,
                 git=models.GitInfo(commit=commit, remote=url),
+                requirement=original,
             )
 
     # A URL without git revision is kept as it is
     return models.Distribution(
-        name=parsed.name, version=version, archive=_archive_from_url(parsed.url)
+        name=parsed.name,
+        version=version,
+        archive=_archive_from_url(parsed.url),
+        requirement=original,
     )
 
 
@@ -170,6 +180,10 @@ def _distribution_requirements(
     """
     lines = []
     warnings = []
+
+    if dist.requirement:
+        lines.append(dist.requirement)
+        return lines, warnings
 
     if dist.version:
         pypi_req = f"{dist.name}=={dist.version}"

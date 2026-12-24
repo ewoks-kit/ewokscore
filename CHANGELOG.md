@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `ewokscore.requirements`: uv, poetry, conda and pixi keep the extras and version ranges of a workflow with a list of requirements, or without requirements.
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
 - The label of a node with the integer id `12` is `12`, not `1:2`.
