@@ -70,6 +70,14 @@ class GitInfo(BaseModel):
         ),
         examples=[False],
     )
+    credentials_removed: bool = Field(
+        default=False,
+        description=(
+            "The URL had credentials, which are not saved. Access to the URL may be "
+            "needed to install the distribution."
+        ),
+        examples=[False],
+    )
 
 
 class ArchiveInfo(BaseModel):
@@ -80,6 +88,14 @@ class ArchiveInfo(BaseModel):
     hashes: Dict[str, str] = Field(
         description="Hashes of the archive, by algorithm name.",
         examples=[{"sha256": "5f8e9c1a"}],
+    )
+    credentials_removed: bool = Field(
+        default=False,
+        description=(
+            "The URL had credentials, which are not saved. Access to the URL may be "
+            "needed to install the distribution."
+        ),
+        examples=[False],
     )
 
 

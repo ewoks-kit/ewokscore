@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import List
 from typing import Optional
 
+from ...urls import remove_credentials
 from .. import models
 
 
@@ -29,8 +30,13 @@ def git_info_from_path(path: Path) -> Optional[models.GitInfo]:
     else:
         remote_url = None
 
+    public_url = remove_credentials(remote_url) if remote_url else None
+
     return models.GitInfo(
-        commit=commit, remote=remote_url, uncommitted_changes=uncommitted_changes
+        commit=commit,
+        remote=public_url,
+        uncommitted_changes=uncommitted_changes,
+        credentials_removed=public_url != remote_url,
     )
 
 

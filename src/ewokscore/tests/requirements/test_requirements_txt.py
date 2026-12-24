@@ -158,7 +158,6 @@ def test_manifest_requirements_without_comments():
                 "git": {
                     "commit": "123",
                     "remote": "https://host/repo.git",
-                    "uncommitted_changes": False,
                 },
             },
         ),
@@ -208,7 +207,7 @@ def test_distribution_from_requirement(requirement, expected):
     distribution = requirements_txt.distribution_from_requirement(requirement)
 
     assert distribution is not None
-    assert distribution.model_dump(exclude_none=True) == expected
+    assert distribution.model_dump(exclude_defaults=True) == expected
 
 
 def test_distribution_from_invalid_requirement(caplog):

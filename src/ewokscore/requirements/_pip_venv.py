@@ -18,6 +18,7 @@ from ._utils.base_manager import BaseManagerInfo
 from ._utils.base_manager import BaseRequirements
 from ._utils.files import temporary_files
 from ._utils.metadata import models
+from ._utils.urls import remove_credentials
 from .environment import Environment
 
 _CONSTRAINTS_FILENAME = "constraints.txt"
@@ -83,7 +84,7 @@ class PipVenvManager(BaseManager):
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
         freeze = pip.freeze(sys.executable)
-        return {requirements_txt.REQUIREMENTS_FILENAME: freeze}
+        return {requirements_txt.REQUIREMENTS_FILENAME: remove_credentials(freeze)}
 
     def _files_from_distributions(
         self, distributions: Sequence[models.Distribution], python_version: str
