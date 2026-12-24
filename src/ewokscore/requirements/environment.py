@@ -153,7 +153,9 @@ class Environment:
         return json.loads(self._python_output(code))
 
     def _python_output(self, code: str) -> str:
-        return interpreter.run_code(self.python, code)
+        # Isolated: ignore distributions outside the environment (`PYTHONPATH`, the
+        # user site and the current directory)
+        return interpreter.run_code(self.python, code, isolated=True)
 
 
 def _pixi_environments(location: Union[str, Path]) -> Dict[str, Environment]:
