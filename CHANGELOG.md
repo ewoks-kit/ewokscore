@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the `python` key. The date when the requirements were generated is stored in
   `created`.
 - `ewokscore.requirements`: support distributions installed from Mercurial, Subversion and Bazaar repositories.
+- `ewokscore.requirements`: save the conda package of a distribution installed by conda.
+- `ewokscore.requirements`: save the package indexes of the pip configuration and warn when they are not configured during installation.
+- `ewokscore.requirements`: warn when the requirements were generated on another platform.
 
 ### Fixed
 
@@ -28,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ewokscore.requirements`: keep the subdirectory of a distribution installed from a git repository or an archive.
 - `ewokscore.requirements`: save the git information of a distribution installed from a path with special characters.
 - `ewokscore.requirements`: skip installed distributions with incomplete metadata.
+- `ewokscore.requirements`: use SSH for a git repository on an SSH server with a custom port.
 - `ewokscore.requirements`: for a distribution installed from a repository in a local directory, save the remote of that repository.
 - `ewokscore.requirements`: warn when a distribution was installed from a source that is not available elsewhere.
 - Conditional links accept values that are not hashable.

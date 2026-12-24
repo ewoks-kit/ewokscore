@@ -235,3 +235,20 @@ def test_distribution_from_invalid_requirement(caplog):
         requirements_txt.distribution_from_requirement("git+https://host/repo") is None
     )
     assert "Skip invalid requirement" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "remote, url",
+    [
+        ("ssh://git@host/repo.git", "git+https://host/repo.git"),
+        ("ssh://git@host:2222/repo.git", "git+ssh://git@host:2222/repo.git"),
+    ],
+)
+def test_ssh_remote(remote, url):
+    """SSH is replaced by HTTPS, except when the SSH server has its own port."""
+    git = models.GitInfo(commit="123", remote=remote)
+    distribution = models.Distribution(name="mypackage", version="1.0", git=git)
+
+    requirements = requirements_txt.manifest_requirements([distribution])
+
+    assert requirements == [f"mypackage @ {url}@123"]

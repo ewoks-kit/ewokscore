@@ -1,6 +1,7 @@
 """Workflow requirements."""
 
 import logging
+import platform
 import re
 import shutil
 from functools import lru_cache
@@ -16,6 +17,7 @@ from typing import Union
 from ..graph import TaskGraph
 from ..hashing import uhash
 from ._utils import parse
+from ._utils import pip_config
 from ._utils._supported import get_supported_managers
 from ._utils.base_manager import BaseRequirements
 from ._utils.detect import _manager_distribution_count
@@ -25,6 +27,7 @@ from ._utils.detect import get_manager
 from ._utils.metadata import last_resort
 from ._utils.metadata.from_python import current_requirements
 from ._utils.metadata.models import Distribution
+from ._utils.metadata.models import SystemInfo
 from .environment import EWOKS_ENVIRONMENTS_ROOT
 from .environment import Environment
 
@@ -239,6 +242,8 @@ def install_requirements(
             destination = f"a new workflow environment in '{location}'"
 
     _warn_about_sources(requirements.python.distributions)
+    _warn_about_platform(requirements.system)
+    _warn_about_package_indexes(requirements.python.package_indexes)
 
     # The environment is created after the confirmation of the first installation
     native = manager.is_native(requirements, environment)
@@ -357,13 +362,47 @@ def _warn_about_sources(distributions: Sequence[Distribution]) -> None:
                 name,
             )
 
-        source = repository or archive
+        source = repository or archive or distribution.conda
         if source and source.credentials_removed:
             logger.warning(
                 "%s was installed with credentials: access to '%s' may be needed to "
                 "install it",
                 name,
-                repository.remote if repository else archive.url,
+                repository.remote if repository else source.url,
+            )
+
+
+def _warn_about_platform(system: SystemInfo) -> None:
+    """Warn when the requirements were generated on another platform."""
+    generated = _platform_name(system.system, system.machine)
+    current = _platform_name(platform.system(), platform.machine())
+    if system.system and generated != current:
+        logger.warning(
+            "The requirements were generated on %s: some packages may not be available "
+            "for %s",
+            generated,
+            current,
+        )
+
+
+def _platform_name(system: str, machine: str) -> str:
+    machine = machine.lower()
+    machine = {"amd64": "x86_64", "arm64": "aarch64"}.get(machine, machine)
+    return f"{system} {machine}"
+
+
+def _warn_about_package_indexes(indexes: Sequence[str]) -> None:
+    """Warn about package indexes that this user did not configure."""
+    if not indexes:
+        return
+    configured = pip_config.package_indexes()
+    for index in indexes:
+        if index not in configured:
+            logger.warning(
+                "The package index '%s' of the workflow is not in your pip "
+                "configuration: some distributions may not be found, or a different "
+                "package may be installed",
+                index,
             )
 
 

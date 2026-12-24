@@ -128,6 +128,7 @@ def manager_requirements(
             "compiler": "",
             "build": "",
             "bootstrap": dict(),
+            "package_indexes": [],
             "distributions": [dist.model_dump() for dist in distributions or list()],
         },
         "manager": {
