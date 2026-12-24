@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   distributions and the distributions of each language. For python they are under
   the `python` key. The date when the requirements were generated is stored in
   `created`.
+- `ewokscore.requirements`: support distributions installed from Mercurial, Subversion and Bazaar repositories.
 
 ### Fixed
 
@@ -27,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ewokscore.requirements`: keep the subdirectory of a distribution installed from a git repository or an archive.
 - `ewokscore.requirements`: save the git information of a distribution installed from a path with special characters.
 - `ewokscore.requirements`: skip installed distributions with incomplete metadata.
+- `ewokscore.requirements`: for a distribution installed from a repository in a local directory, save the remote of that repository.
 - `ewokscore.requirements`: warn when a distribution was installed from a source that is not available elsewhere.
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.

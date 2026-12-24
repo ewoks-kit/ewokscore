@@ -1,6 +1,8 @@
 """Tests of the installed python distributions."""
 
 import json
+import re
+import shutil
 import subprocess
 from importlib import metadata
 from pathlib import Path
@@ -10,12 +12,14 @@ import pytest
 from ...requirements import install_requirements
 from ...requirements._utils import requirements_txt
 from ...requirements._utils.metadata import from_python
+from ...requirements._utils.metadata.from_python._vcs import vcs_info_from_path
 from ...requirements._utils.metadata.models import Distribution
 from ...requirements._utils.parse import parse_requirements
 from ...requirements._utils.urls import remove_credentials
 from .utils import manager_requirements
 
 _GIT = {"commit": "123", "remote": "https://host/repo.git"}
+_HASH = "2eab89020da0833dc0d989ba3acd9bcfd15949c8"
 _ARCHIVE = {"url": "https://host/repo.tar.gz", "hashes": {}}
 
 
@@ -71,12 +75,122 @@ def test_editable_git_clone(credentials, tmp_path, caplog):
             },
             "mypackage @ https://host/repo.tar.gz#subdirectory=sub&sha256=123",
         ),
+        (
+            # Pip saves the revision number of the local clone as the commit
+            {
+                "url": "https://host/repo",
+                "vcs_info": {
+                    "vcs": "hg",
+                    "commit_id": "0",
+                    "requested_revision": _HASH,
+                },
+                "subdirectory": "sub",
+            },
+            f"mypackage @ hg+https://host/repo@{_HASH}#subdirectory=sub",
+        ),
+        (
+            {
+                "url": "svn+ssh://user@host/repo/trunk",
+                "vcs_info": {"vcs": "svn", "commit_id": "12"},
+            },
+            "mypackage @ svn+ssh://user@host/repo/trunk@12",
+        ),
+        (
+            {
+                "url": "https://host/repo",
+                "vcs_info": {"vcs": "bzr", "commit_id": "1.2.3"},
+            },
+            "mypackage @ bzr+https://host/repo@1.2.3",
+        ),
     ],
 )
-def test_subdirectory(direct_url, requirement, tmp_path):
+def test_direct_url(direct_url, requirement, tmp_path):
+    """The requirement describes the same source as the installed distribution."""
     distribution = _distribution(tmp_path, direct_url)
 
+    assert not distribution.local_source
     assert requirements_txt.manifest_requirements([distribution]) == [requirement]
+
+    parsed = requirements_txt.distribution_from_requirement(requirement)
+    assert requirements_txt.manifest_requirements([parsed]) == [requirement]
+
+
+@pytest.mark.parametrize("system", ["hg", "svn", "bzr"])
+def test_editable_clone(system, tmp_path):
+    """Editable install from a repository of a version control system other than
+    git."""
+    clone = _VCS_CLONES[system](tmp_path)
+    package = clone / "sub"
+
+    info = vcs_info_from_path(package)
+
+    assert info.system == system
+    assert re.fullmatch("[0-9a-f]{40}" if system == "hg" else "1", info.commit)
+    assert info.remote is None, "the remote is a local directory"
+    assert info.subdirectory == "sub"
+    assert not info.uncommitted_changes
+
+    (package / "file.txt").write_text("changed")
+    assert vcs_info_from_path(package).uncommitted_changes
+
+    distribution = _distribution(tmp_path, _editable(package))
+    assert distribution.vcs.system == system
+    assert distribution.local_source
+
+
+@pytest.mark.parametrize("pushed", [True, False])
+@pytest.mark.parametrize("editable", [True, False])
+@pytest.mark.parametrize("system", ["git", "hg", "bzr"])
+def test_local_repository(system, editable, pushed, tmp_path):
+    """The remote of a local repository is saved when it has the commit: the local
+    repository is not available elsewhere."""
+    if system == "git":
+        repository = _git_clone(tmp_path, "https://host/repo")
+        _run(tmp_path, "git", "clone", "--quiet", str(repository), "clone")
+        if not pushed:
+            _run(repository, "git", "update-ref", "-d", "refs/remotes/origin/main")
+        commit = _output(repository, "git", "rev-parse", "HEAD")
+    elif system == "bzr":
+        _ = _bazaar_clone(tmp_path)
+        repository = tmp_path / "remote"
+        if pushed:
+            _run(repository, "bzr", "config", "parent_location=https://host/repo")
+        commit = "1"
+    else:
+        _ = _mercurial_clone(tmp_path)
+        repository = tmp_path / "remote"
+        (repository / ".hg" / "hgrc").write_text("[paths]\ndefault = https://host/repo")
+        phase = "--public" if pushed else "--draft"
+        _run(repository, "hg", "phase", "--force", phase, ".")
+        commit = _output(repository, "hg", "log", "-r", ".", "-T", "{node}")
+
+    if editable:
+        direct_url = _editable(tmp_path / "clone")
+    else:
+        vcs_info = {"vcs": system, "commit_id": commit, "requested_revision": commit}
+        direct_url = {"url": repository.as_uri(), "vcs_info": vcs_info}
+    distribution = _distribution(tmp_path, direct_url)
+
+    info = distribution.git or distribution.vcs
+    assert info.commit == commit
+    assert info.remote == ("https://host/repo" if pushed else None)
+    assert distribution.local_source != pushed
+
+
+def test_editable_bazaar_clone_other_commit(tmp_path):
+    """The number of a commit can be the number of another commit in the parent."""
+    clone = _bazaar_clone(tmp_path)
+    remote = tmp_path / "remote"
+    _run(remote, "bzr", "config", "parent_location=https://host/repo")
+    _run(clone, "bzr", "whoami", "--branch", "test <test@example.com>")
+    for branch in (remote, clone):
+        (branch / "sub" / "file.txt").write_text(branch.name)
+        _run(branch, "bzr", "commit", "--quiet", "--message", "test")
+
+    info = vcs_info_from_path(clone)
+
+    assert info.commit == "2"
+    assert info.remote is None
 
 
 def test_editable_git_clone_subdirectory(tmp_path):
@@ -93,7 +207,8 @@ def test_editable_git_clone_subdirectory(tmp_path):
     [
         {"url": "file:///dir/mypackage-1.0-py3-none-any.whl", "archive_info": {}},
         {"url": "file:///dir/mypackage", "dir_info": {}},
-        {"url": "https://host/repo", "vcs_info": {"vcs": "hg", "commit_id": "123"}},
+        {"url": "file:///dir/repo", "vcs_info": {"vcs": "git", "commit_id": "123"}},
+        {"url": "https://host/repo", "vcs_info": {"vcs": "new", "commit_id": "123"}},
     ],
 )
 @pytest.mark.parametrize("installer", ["pip", "conda"])
@@ -101,7 +216,8 @@ def test_not_available_elsewhere(direct_url, installer, tmp_path, caplog):
     """Conda packages have the path in which they were built: no warning."""
     distribution = _distribution(tmp_path, direct_url, installer)
 
-    assert distribution.git is None
+    assert distribution.git is None or distribution.git.remote is None
+    assert distribution.vcs is None
     assert distribution.archive is None
     warned = "may not be possible to install it elsewhere" in caplog.text
     assert warned == (installer != "conda")
@@ -124,7 +240,11 @@ def test_incomplete_metadata(tmp_path, caplog):
         ({"git": {"commit": "123"}}, "a local source"),
         (
             {"git": {**_GIT, "uncommitted_changes": True}},
-            "a git repository with uncommitted changes",
+            "a repository with uncommitted changes",
+        ),
+        (
+            {"vcs": {**_GIT, "system": "hg", "uncommitted_changes": True}},
+            "a repository with uncommitted changes",
         ),
         (
             {"git": {**_GIT, "credentials_removed": True}},
@@ -145,15 +265,41 @@ def test_install_warnings(fields, warning, files, tmp_path, caplog):
         manager_requirements("pip-venv", files=files, distributions=[distribution])
     )
 
-    def refuse(_: str) -> None:
-        raise InterruptedError
-
     with pytest.raises(InterruptedError):
         install_requirements(
-            requirements, env_name="test", env_root=tmp_path, confirm=refuse
+            requirements, env_name="test", env_root=tmp_path, confirm=_refuse
         )
 
     assert warning in caplog.text
+
+
+def _refuse(_: str) -> None:
+    raise InterruptedError
+
+
+@pytest.mark.parametrize("system", ["hg", "svn", "bzr"])
+def test_unsupported_vcs(manager_case, system, tmp_path):
+    """The user knows before the confirmation of the installation that the package
+    manager does not support the version control system."""
+    distribution = Distribution(
+        name="mypackage", version="1.0", vcs={**_GIT, "system": system}
+    )
+    requirements = parse_requirements(
+        manager_requirements(manager_case.NAME, files={}, distributions=[distribution])
+    )
+
+    if manager_case.NAME in ("pip-venv", "conda"):
+        expectation = pytest.raises(InterruptedError)
+    else:
+        expectation = pytest.raises(RuntimeError, match=rf"mypackage \({system}\)")
+    with expectation:
+        install_requirements(
+            requirements,
+            env_name="test",
+            env_root=tmp_path,
+            manager_name=manager_case.NAME,
+            confirm=_refuse,
+        )
 
 
 def _editable(directory: Path) -> dict:
@@ -183,8 +329,59 @@ def _git_clone(tmp_path: Path, remote: str) -> Path:
         ["remote", "add", "origin", remote],
         ["update-ref", "refs/remotes/origin/main", "HEAD"],
     ):
-        subprocess.check_call(  # noqa: S603 - Fixed arguments
-            ["git", *arguments],  # noqa: S607
-            cwd=clone,
-        )
+        _run(clone, "git", *arguments)
     return clone
+
+
+def _mercurial_clone(tmp_path: Path) -> Path:
+    remote = _source(tmp_path / "remote")
+    _run(remote, "hg", "init")
+    _run(remote, "hg", "add", "--quiet")
+    _run(remote, "hg", "commit", "--user", "test", "--message", "test")
+    _run(tmp_path, "hg", "clone", "--quiet", "remote", "clone")
+    return tmp_path / "clone"
+
+
+def _subversion_clone(tmp_path: Path) -> Path:
+    source = _source(tmp_path / "source")
+    _run(tmp_path, "svnadmin", "create", "remote")
+    url = (tmp_path / "remote").as_uri()
+    _run(tmp_path, "svn", "import", "--quiet", "--message", "test", str(source), url)
+    _run(tmp_path, "svn", "checkout", "--quiet", url, "clone")
+    return tmp_path / "clone"
+
+
+def _bazaar_clone(tmp_path: Path) -> Path:
+    remote = _source(tmp_path / "remote")
+    _run(remote, "bzr", "init", "--quiet")
+    _run(remote, "bzr", "whoami", "--branch", "test <test@example.com>")
+    _run(remote, "bzr", "add", "--quiet")
+    _run(remote, "bzr", "commit", "--quiet", "--message", "test")
+    _run(tmp_path, "bzr", "branch", "--quiet", "remote", "clone")
+    return tmp_path / "clone"
+
+
+_VCS_CLONES = {
+    "hg": _mercurial_clone,
+    "svn": _subversion_clone,
+    "bzr": _bazaar_clone,
+}
+
+
+def _source(directory: Path) -> Path:
+    """Directory with a file in a subdirectory."""
+    (directory / "sub").mkdir(parents=True)
+    (directory / "sub" / "file.txt").write_text("test")
+    return directory
+
+
+def _output(cwd: Path, *command: str) -> str:
+    return subprocess.check_output(  # noqa: S603 - Fixed arguments
+        command, cwd=cwd, text=True
+    ).strip()
+
+
+def _run(cwd: Path, *command: str) -> None:
+    if shutil.which(command[0]) is None:
+        pytest.skip(f"{command[0]} is not installed")
+    subprocess.check_call(command, cwd=cwd)  # noqa: S603 - Fixed arguments

@@ -57,6 +57,7 @@ class CondaManager(BaseManager):
     PRIORITY = 4
     REQUIREMENTS_MODEL = CondaRequirements
     COMMAND_EXAMPLE = "conda"
+    ONLY_GIT = False
 
     def __init__(self, *command: str) -> None:
         if not command:
