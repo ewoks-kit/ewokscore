@@ -8,6 +8,7 @@ from typing import Dict
 from typing import List
 from typing import Optional
 
+from .._utils.files import temporary_files
 from . import _process
 from ._process import Command
 
@@ -63,22 +64,25 @@ def add_pypi(command: Command, workspace: Path, *specifiers: str) -> None:
 
 
 def default_channels(command: Command) -> List[str]:
-    """Channels in the pixi configuration.
+    """Channels that `pixi init` puts in a new workspace.
 
-    :raises RuntimeError: no channels configured
+    :raises RuntimeError: channels unknown
     """
-    output = _process.check_output(
-        *command,
-        "config",
-        "list",
-        "default-channels",
-        "--json",
-        extra_env=_cache_dir_env(command),
-    )
+    extra_env = _cache_dir_env(command)
+    with temporary_files({}) as directory:
+        _ = _process.check_output(*command, "init", directory, extra_env=extra_env)
+        output = _process.check_output(
+            *command,
+            "info",
+            "--json",
+            "--manifest-path",
+            directory,
+            extra_env=extra_env,
+        )
     try:
-        return json.loads(output)["default-channels"]
-    except (ValueError, KeyError):
-        raise RuntimeError("No channels in the pixi configuration") from None
+        return json.loads(output)["environments_info"][0]["channels"]
+    except (ValueError, LookupError):
+        raise RuntimeError("Cannot determine the pixi channels") from None
 
 
 def platform(command: Command) -> str:
