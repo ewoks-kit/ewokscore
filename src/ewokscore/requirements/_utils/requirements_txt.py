@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 REQUIREMENTS_FILENAME = "requirements.txt"
 """Name under which requirements in `requirements.txt` format are stored."""
 
-_GIT_URL_PREFIX = "git+"
+_VCS_SYSTEMS = ("git", "hg", "svn", "bzr")
+"""Version control systems supported by pip: the URL is `<system>+<url>`."""
 
 _SUBDIRECTORY = "subdirectory="
 
@@ -105,19 +106,21 @@ def distribution_from_requirement(requirement: str) -> Optional[models.Distribut
     if not parsed.url:
         return models.Distribution(name=parsed.name, version=version)
 
-    if parsed.url.startswith(_GIT_URL_PREFIX):
-        git_url, _, fragment = parsed.url[len(_GIT_URL_PREFIX) :].partition("#")
-        url, separator, commit = git_url.rpartition("@")
+    system, _, vcs_url = parsed.url.partition("+")
+    if system in _VCS_SYSTEMS:
+        vcs_url, _, fragment = vcs_url.partition("#")
+        url, separator, commit = vcs_url.rpartition("@")
         if separator and commit and "/" not in commit:
-            return models.Distribution(
-                name=parsed.name,
-                version=version,
-                git=models.GitInfo(
-                    commit=commit, remote=url, subdirectory=_subdirectory(fragment)
-                ),
+            fields = dict(
+                commit=commit, remote=url, subdirectory=_subdirectory(fragment)
             )
+            if system == "git":
+                source = dict(git=models.GitInfo(**fields))
+            else:
+                source = dict(vcs=models.VcsInfo(system=system, **fields))
+            return models.Distribution(name=parsed.name, version=version, **source)
 
-    # A URL without git revision is kept as it is
+    # A URL without revision is kept as it is
     return models.Distribution(
         name=parsed.name, version=version, archive=_archive_from_url(parsed.url)
     )
@@ -186,28 +189,39 @@ def _distribution_requirements(dist: models.Distribution) -> List[str]:
     if dist.archive:
         return [f"{dist.name} @ {_archive_url(dist.archive)}"]
 
-    if not dist.git:
+    repository = dist.git or dist.vcs
+    if not repository:
         return [pypi_req]
 
     lines = []
     comment = (
-        f"# Non-reproducible Ewoks workflow requirement: {dist.name}@{dist.git.commit}"
+        "# Non-reproducible Ewoks workflow requirement: "
+        f"{dist.name}@{repository.commit}"
     )
 
-    if dist.git.remote:
-        url = _normalize_git_url(dist.git.remote)
-        git_req = f"{dist.name} @ {url}@{dist.git.commit}"
-        if dist.git.subdirectory:
-            git_req = f"{git_req}#{_SUBDIRECTORY}{dist.git.subdirectory}"
+    if repository.remote:
+        if dist.git:
+            url = _normalize_git_url(repository.remote)
+        else:
+            url = _vcs_url(dist.vcs)
+        vcs_req = f"{dist.name} @ {url}@{repository.commit}"
+        if repository.subdirectory:
+            vcs_req = f"{vcs_req}#{_SUBDIRECTORY}{repository.subdirectory}"
     else:
-        git_req = pypi_req
+        vcs_req = pypi_req
         lines.append(f"{comment} has no remote repository")
 
-    if dist.git.uncommitted_changes:
+    if repository.uncommitted_changes:
         lines.append(f"{comment} has uncommited changes")
 
-    lines.append(git_req)
+    lines.append(vcs_req)
     return lines
+
+
+def _vcs_url(vcs: models.VcsInfo) -> str:
+    # The URL can have the prefix already: `svn+ssh://` is a Subversion URL
+    prefix = f"{vcs.system}+"
+    return vcs.remote if vcs.remote.startswith(prefix) else f"{prefix}{vcs.remote}"
 
 
 def _normalize_git_url(url: str, preserve_ssh: bool = False) -> str:

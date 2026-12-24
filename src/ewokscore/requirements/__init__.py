@@ -189,7 +189,8 @@ def install_requirements(
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
-    :raises RuntimeError: environment creation or installation failed
+    :raises RuntimeError: environment creation or installation failed, or the package
+                          manager cannot install some of the python distributions
     """
     if env_name is None:
         if env_root:
@@ -254,6 +255,7 @@ def install_requirements(
             "install. The installed python distributions are installed instead.",
             manager.NAME,
         )
+        manager.check_distributions(requirements)
         _confirm(
             confirm,
             requirements.__distributions_info__(),
@@ -298,6 +300,7 @@ def install_requirements(
                 "install the files of the %r package manager",
                 manager.NAME,
             )
+            manager.check_distributions(requirements)
             _confirm(
                 confirm,
                 requirements.__distributions_info__(),
@@ -337,29 +340,30 @@ def _warn_about_sources(distributions: Sequence[Distribution]) -> None:
     can differ from the ones of the workflow."""
     for distribution in distributions:
         name = f"{distribution.name} {distribution.version}"
-        git, archive = distribution.git, distribution.archive
+        repository = distribution.git or distribution.vcs
+        archive = distribution.archive
 
-        if distribution.local_source or (git and not git.remote):
+        if distribution.local_source or (repository and not repository.remote):
             logger.warning(
                 "%s was installed from a local source: it may not be available, or a "
                 "different package may be installed",
                 name,
             )
 
-        if git and git.uncommitted_changes:
+        if repository and repository.uncommitted_changes:
             logger.warning(
-                "%s was installed from a git repository with uncommitted changes: "
+                "%s was installed from a repository with uncommitted changes: "
                 "they are not installed",
                 name,
             )
 
-        source = git or archive
+        source = repository or archive
         if source and source.credentials_removed:
             logger.warning(
                 "%s was installed with credentials: access to '%s' may be needed to "
                 "install it",
                 name,
-                git.remote if git else archive.url,
+                repository.remote if repository else archive.url,
             )
 
 

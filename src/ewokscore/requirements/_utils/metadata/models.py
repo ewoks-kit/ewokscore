@@ -88,6 +88,16 @@ class GitInfo(BaseModel):
     )
 
 
+class VcsInfo(GitInfo):
+    system: str = Field(
+        description=(
+            "Version control system: `hg` (Mercurial), `svn` (Subversion) or `bzr` "
+            "(Bazaar)."
+        ),
+        examples=["hg"],
+    )
+
+
 class ArchiveInfo(BaseModel):
     url: str = Field(
         description=(
@@ -119,6 +129,13 @@ class Distribution(BaseModel):
     git: Optional[GitInfo] = Field(
         default=None,
         description="Set when the distribution was installed from a git repository.",
+    )
+    vcs: Optional[VcsInfo] = Field(
+        default=None,
+        description=(
+            "Set when the distribution was installed from a repository of a version "
+            "control system other than git."
+        ),
     )
     archive: Optional[ArchiveInfo] = Field(
         default=None,

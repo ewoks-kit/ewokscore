@@ -1,18 +1,19 @@
 import json
 import logging
 import platform
+import re
 from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 from typing import Dict
 from typing import Optional
-from urllib.parse import urlparse
-from urllib.request import url2pathname
 
+from ...urls import local_path
 from ...urls import remove_credentials
 from .. import models
 from . import _git
+from . import _vcs
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ def _distribution_from_metadata(
     # PEP 610: Direct URL Origin of installed distributions
     # https://packaging.python.org/en/latest/specifications/direct-url-data-structure/
     git_info = None
+    vcs_info = None
     archive_info = None
     try:
         direct_url_text = dist.read_text("direct_url.json")
@@ -89,25 +91,32 @@ def _distribution_from_metadata(
     has_info = False
 
     if not has_info and "vcs_info" in direct_url:
-        vcs_info = direct_url["vcs_info"]
-        if vcs_info.get("vcs") == "git":
-            commit_id = vcs_info.get("commit_id")
-            if commit_id:
-                git_info = models.GitInfo(
-                    commit=commit_id,
-                    remote=url,
-                    subdirectory=subdirectory,
-                    uncommitted_changes=False,
-                    credentials_removed=credentials_removed,
-                )
-                has_info = True
+        system = direct_url["vcs_info"].get("vcs")
+        commit = _commit(direct_url["vcs_info"])
+        remote = _remote(system, original_url, commit)
+        public_remote = remove_credentials(remote) if remote else None
+        fields = dict(
+            commit=commit,
+            remote=public_remote,
+            subdirectory=subdirectory,
+            uncommitted_changes=False,
+            credentials_removed=public_remote != remote,
+        )
+        if commit and system == "git":
+            git_info = models.GitInfo(**fields)
+            has_info = True
+        elif commit and system in ("hg", "svn", "bzr"):
+            vcs_info = models.VcsInfo(system=system, **fields)
+            has_info = True
 
     if not has_info and "dir_info" in direct_url:
         if url.startswith("file://") or "://" not in url:
-            path = _path_from_url(url)
+            path = local_path(url) or Path(url)
             if path.exists():
-                git_info = _git.git_info_from_path(path)
-                has_info = git_info is not None
+                vcs_info = _vcs.vcs_info_from_path(path)
+                if vcs_info is None:
+                    git_info = _git.git_info_from_path(path)
+                has_info = bool(vcs_info or git_info)
 
     if not has_info and "archive_info" in direct_url:
         if not url.startswith("file://") and "://" in url:
@@ -129,16 +138,18 @@ def _distribution_from_metadata(
             )
             has_info = True
 
-    source = git_info or archive_info
+    repository = git_info or vcs_info
+
+    source = repository or archive_info
     if source and source.credentials_removed:
         logger.warning(
             "The credentials in the URL of %s are not saved: access to '%s' may be "
             "needed to install it",
             name,
-            git_info.remote if git_info else url,
+            repository.remote if repository else url,
         )
 
-    can_install_elsewhere = archive_info or (git_info and git_info.remote)
+    can_install_elsewhere = archive_info or (repository and repository.remote)
     # Conda saves the path in which it built the package
     local_source = bool(url) and not can_install_elsewhere and installer != "conda"
     if local_source:
@@ -154,13 +165,32 @@ def _distribution_from_metadata(
         name=name,
         version=version,
         git=git_info,
+        vcs=vcs_info,
         archive=archive_info,
         installer=installer,
         local_source=local_source,
     )
 
 
-def _path_from_url(url: str) -> Path:
-    if url.startswith("file://"):
-        return Path(url2pathname(urlparse(url).path))
-    return Path(url)
+def _commit(vcs_info: Dict[str, str]) -> Optional[str]:
+    # The Mercurial commit saved by pip is a number that can differ between clones
+    requested = vcs_info.get("requested_revision") or ""
+    if vcs_info.get("vcs") == "hg" and re.fullmatch("[0-9a-f]{40}", requested):
+        return requested
+    return vcs_info.get("commit_id")
+
+
+def _remote(system: Optional[str], url: str, commit: Optional[str]) -> Optional[str]:
+    """The URL, or the remote of the repository when the URL is a local directory."""
+    directory = local_path(url)
+    if directory is None:
+        return url
+    if system == "git" and commit:
+        return _git.find_remote(directory, commit)
+    # The number of a Mercurial commit is only valid in the local repository
+    if system == "hg" and commit and len(commit) == 40:
+        return _vcs.find_mercurial_remote(directory, commit)
+    if system == "bzr" and commit:
+        return _vcs.find_bazaar_remote(directory, commit)
+    # A local Subversion repository is the server: it has no remote
+    return None

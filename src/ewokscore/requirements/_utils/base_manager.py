@@ -141,6 +141,7 @@ class BaseManager:
     COMMAND_EXAMPLE = NotImplemented  # example of an associated shell command
     ENVIRONMENT_SUBDIR = ""  # environment prefix relative to the location
     CAN_INSTALL_IN_PLACE = False  # can install in the current environment
+    ONLY_GIT = True  # cannot install from other version control systems
 
     def __init__(self, *command: str) -> None:
         if not command:
@@ -278,6 +279,25 @@ class BaseManager:
                 ex,
             )
             raise
+
+    def check_distributions(self, requirements: BaseRequirements) -> None:
+        """
+        :raises RuntimeError: the package manager cannot install some of the python
+                              distributions
+        """
+        if not self.ONLY_GIT:
+            return
+        unsupported = [
+            f"{dist.name} ({dist.vcs.system})"
+            for dist in requirements.python.distributions
+            if dist.vcs and dist.vcs.remote
+        ]
+        if unsupported:
+            raise RuntimeError(
+                f"The {self.NAME!r} package manager cannot install "
+                f"{', '.join(unsupported)}: git is the only version control system it "
+                "supports. Use the 'pip-venv' or 'conda' package manager instead."
+            )
 
     def install_distributions(
         self,

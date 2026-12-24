@@ -1,8 +1,10 @@
 import subprocess
 from pathlib import Path
+from typing import FrozenSet
 from typing import List
 from typing import Optional
 
+from ...urls import local_path
 from ...urls import remove_credentials
 from .. import models
 
@@ -26,15 +28,7 @@ def git_info_from_path(path: Path) -> Optional[models.GitInfo]:
     except Exception:
         subdirectory = None
 
-    remote_name = _find_remote_for_commit(path, commit)
-    if remote_name:
-        try:
-            remote_url = _git(["remote", "get-url", remote_name], path)
-        except Exception:
-            remote_url = None
-    else:
-        remote_url = None
-
+    remote_url = find_remote(path, commit)
     public_url = remove_credentials(remote_url) if remote_url else None
 
     return models.GitInfo(
@@ -46,30 +40,34 @@ def git_info_from_path(path: Path) -> Optional[models.GitInfo]:
     )
 
 
-def _find_remote_for_commit(path: Path, commit: str) -> Optional[str]:
+def find_remote(
+    path: Path, commit: str, visited: FrozenSet[Path] = frozenset()
+) -> Optional[str]:
     """
-    Return the name of a remote that contains the given commit.
+    Return the URL of a remote that contains the given commit. A remote in a local
+    directory is replaced by a remote of that repository.
     """
     try:
+        root = Path(_git(["rev-parse", "--show-toplevel"], path))
         remotes = _git_lines(["remote"], path)
-    except Exception:
-        return None
-
-    if not remotes:
-        return None
-
-    if "origin" in remotes:
-        remotes = ["origin"] + [r for r in remotes if r != "origin"]
-
-    try:
         branches = _git_lines(["branch", "-r", "--contains", commit], path)
     except Exception:
         return None
 
-    for remote in remotes:
-        prefix = f"{remote}/"
-        if any(b.startswith(prefix) for b in branches):
-            return remote
+    visited = visited | {root}
+    # The remote "origin" comes first
+    for remote in sorted(remotes, key=lambda name: name != "origin"):
+        if not any(branch.startswith(f"{remote}/") for branch in branches):
+            continue
+        url = _git(["remote", "get-url", remote], path)
+        directory = local_path(url)
+        if directory is None:
+            return url
+        directory = (root / directory).resolve()
+        if directory not in visited:
+            upstream = find_remote(directory, commit, visited)
+            if upstream:
+                return upstream
 
     return None
 

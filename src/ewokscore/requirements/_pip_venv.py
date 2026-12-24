@@ -50,6 +50,7 @@ class PipVenvManager(BaseManager):
     REQUIREMENTS_MODEL = PipVenvRequirements
     COMMAND_EXAMPLE = "python"
     CAN_INSTALL_IN_PLACE = True
+    ONLY_GIT = False
 
     def __init__(self, *command: str) -> None:
         if not command:
