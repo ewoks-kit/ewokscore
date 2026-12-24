@@ -19,6 +19,7 @@ from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
 from .utils import assert_installed
+from .utils import assert_not_installed
 from .utils import manager_requirements
 
 
@@ -153,10 +154,12 @@ def test_install_without_virtualenv_creation(
 
 @pytest.fixture
 def current_environment(monkeypatch, tmp_path):
-    """A venv that is the current python environment."""
+    """A venv that is the current python environment. The conda environment "base"
+    is also activated, which is common."""
     prefix = tmp_path / "current"
     venv.create(prefix)
     monkeypatch.setenv("VIRTUAL_ENV", str(prefix))
+    monkeypatch.setenv("CONDA_DEFAULT_ENV", "base")
     monkeypatch.setattr(sys, "prefix", str(prefix))
     monkeypatch.setattr(sys, "executable", str(python_executable(prefix)))
     return Environment.current()
@@ -202,3 +205,19 @@ def test_add_distributions_in_place(current_environment):
 
     assert current_environment.distribution_version("zipp") == "3.19.2"
     assert_installed(current_environment, DISTRIBUTIONS)
+
+
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+@pytest.mark.skipif(sys.platform == "win32", reason="no env command")
+def test_install_in_place_other_environment(current_environment, monkeypatch):
+    """Nothing is installed when poetry selects another environment."""
+    monkeypatch.delenv("CONDA_PREFIX", raising=False)
+
+    with pytest.raises(RuntimeError, match="would not install in the current python"):
+        install_requirements(
+            _requirements(),
+            manager_name="poetry",
+            manager_command=("env", "-u", "VIRTUAL_ENV", "poetry"),
+        )
+
+    assert_not_installed(current_environment, DISTRIBUTIONS)

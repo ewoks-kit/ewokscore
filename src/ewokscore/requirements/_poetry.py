@@ -222,7 +222,22 @@ class PoetryManager(BaseManager):
             return
         with temporary_files(files) as directory:
             self._warn_create_override(directory, create=False)
+            self._check_in_place(directory, environment)
             yield directory
+
+    def _check_in_place(self, project: Path, environment: Environment) -> None:
+        """
+        :raises RuntimeError: poetry would install in another environment
+        """
+        prefix = poetry.environment_prefix(
+            self._cmd_args, project, _environment_env(environment)
+        )
+        if prefix is None or prefix.resolve() != Path(sys.prefix).resolve():
+            other = f"'{prefix}'" if prefix else "a new one"
+            raise RuntimeError(
+                "Poetry would not install in the current python environment "
+                f"'{sys.prefix}' but in {other}"
+            )
 
     def _requirements_files(
         self, requirements: BaseRequirements, environment: Environment
