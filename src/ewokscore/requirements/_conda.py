@@ -11,6 +11,7 @@ from typing import Mapping
 from typing import Optional
 from typing import Sequence
 from typing import Tuple
+from typing import Union
 
 from pydantic import Field
 
@@ -88,15 +89,26 @@ class CondaManager(BaseManager):
         )
         return self.environment(location)
 
-    def environments_root(self) -> Path:
-        """First environment directory of conda, in which `conda create --name`
-        creates environments so they can be activated by name.
-        """
+    def environment_location(
+        self, name: str, root: Optional[Union[str, Path]] = None
+    ) -> Path:
+        """Without a root directory, conda decides where the environment with this name
+        is, like for `conda create --name`."""
+        if root:
+            return super().environment_location(name, root)
         try:
-            return conda.environment_directories(self._cmd_args)[0]
+            return self._named_prefix(name)
         except RuntimeError as ex:
             logger.warning("Cannot determine where conda creates environments (%s)", ex)
-            return super().environments_root()
+            return super().environment_location(name)
+
+    def _named_prefix(self, name: str) -> Path:
+        for directory in conda.environment_directories(self._cmd_args):
+            prefix = directory / name
+            if _is_conda_environment(prefix):
+                return prefix
+        # Not always in the first directory, for example when it is not writable
+        return conda.new_environment_prefix(self._cmd_args, name)
 
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str

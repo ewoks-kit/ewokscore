@@ -130,7 +130,7 @@ class BaseManager:
     that can inspect a python environment also override `_gather_files`. Package
     managers with extra fields in their manager model also override
     `_gather_extra_fields`. Package managers that keep named environments in a
-    directory of their own also override `environments_root`. Package managers that
+    directory of their own also override `environment_location`. Package managers that
     are not named after the tool that installs the distributions also override
     `installed_distribution`.
     """
@@ -220,8 +220,8 @@ class BaseManager:
         return Path(root or self.environments_root()).expanduser() / name
 
     def environments_root(self) -> Path:
-        """Root directory in which the package manager creates named environments:
-        the current directory for package managers that do not have one.
+        """Root directory of named environments for package managers that do not
+        have a location of their own for them: the current directory.
 
         A named environment is an environment that you give by its name instead of
         its path, like `conda create -n <name>`. Its path is `<root>/<name>`.
