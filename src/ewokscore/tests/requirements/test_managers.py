@@ -1,7 +1,9 @@
 """Tests that apply to all package managers."""
 
+import sys
 from pathlib import Path
 from typing import Iterator
+from typing import Set
 
 import pytest
 
@@ -16,6 +18,7 @@ from ...requirements._utils import detect
 from ...requirements._utils._supported import get_supported_managers
 from ...requirements._utils.detect import get_in_place_installer
 from ...requirements._utils.detect import get_manager
+from ...requirements._utils.files import write_files
 from ...requirements._utils.metadata import models
 from ...requirements._utils.parse import parse_requirements
 from ...requirements.environment import EWOKS_ENVIRONMENTS_ROOT
@@ -49,8 +52,66 @@ def test_select_manager(manager_case):
     assert isinstance(manager, manager_case.MANAGER_CLS)
 
 
-def test_is_active(manager):
-    assert isinstance(manager.is_active(), bool)
+_VENV = {"env/pyvenv.cfg": "home = /usr/bin\n"}
+_UV_VENV = {"env/pyvenv.cfg": "home = /usr/bin\nuv = 0.9.0\n"}
+_CONDA = {"env/conda-meta/history": ""}
+_PIXI = {"env/conda-meta/history": "", "env/conda-meta/pixi": "{}"}
+_LOCK_FILES = {"uv.lock": "", "poetry.lock": ""}
+
+
+@pytest.mark.parametrize(
+    "files, expected",
+    [
+        pytest.param(_VENV, set(), id="venv"),
+        pytest.param(_UV_VENV, {"uv"}, id="uv"),
+        pytest.param(_CONDA, {"conda"}, id="conda"),
+        pytest.param(_PIXI, {"pixi"}, id="pixi"),
+        pytest.param({**_CONDA, **_LOCK_FILES}, {"conda"}, id="conda-in-project"),
+        pytest.param({**_PIXI, **_LOCK_FILES}, {"pixi"}, id="pixi-in-project"),
+    ],
+)
+def test_is_active(files, expected, monkeypatch, tmp_path):
+    """Only the package manager of the running python is active, also when other
+    environments are activated. This does not depend on the priorities."""
+    write_files(tmp_path, files)
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
+    for name in _ACTIVATION_VARIABLES:
+        monkeypatch.setenv(name, str(tmp_path / "other"))
+
+    assert _active_managers() == expected
+
+
+@pytest.mark.parametrize(
+    "variable, expected", [("UV", {"uv"}), ("POETRY_ACTIVE", {"poetry"})]
+)
+def test_is_active_run(variable, expected, monkeypatch, tmp_path):
+    """`uv run` and `poetry shell` activate the environment of the running python."""
+    write_files(tmp_path, _VENV)
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "env"))
+    for name in _ACTIVATION_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(variable, "1")
+    monkeypatch.setenv("VIRTUAL_ENV", str(tmp_path / "env"))
+
+    assert _active_managers() == expected
+
+
+_ACTIVATION_VARIABLES = (
+    "CONDA_PREFIX",
+    "PIXI_ENVIRONMENT_NAME",
+    "PIXI_PROJECT_ROOT",
+    "POETRY_ACTIVE",
+    "UV",
+    "VIRTUAL_ENV",
+)
+
+
+def _active_managers() -> Set[str]:
+    return {
+        name
+        for name, manager_cls in get_supported_managers().items()
+        if manager_cls().is_active()
+    }
 
 
 def test_detect_manager(manager_case, uncached_distribution_count, monkeypatch):
