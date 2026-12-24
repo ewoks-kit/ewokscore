@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `install_requirements`: `clean=True` removes the environment that another package manager created, also outside the project directory.
+- `install_requirements`: `clean=True` no longer fails on a directory without a python environment.
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
 - The label of a node with the integer id `12` is `12`, not `1:2`.

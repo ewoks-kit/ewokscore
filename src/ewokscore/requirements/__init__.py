@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 from typing import Dict
+from typing import List
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
@@ -17,6 +18,7 @@ from ..graph import TaskGraph
 from ..hashing import uhash
 from ._utils import parse
 from ._utils._supported import get_supported_managers
+from ._utils.base_manager import BaseManager
 from ._utils.base_manager import BaseRequirements
 from ._utils.detect import _manager_distribution_count
 from ._utils.detect import get_in_place_installer
@@ -192,16 +194,16 @@ def install_requirements(
                                 not have them. They can change installed versions
                                 when the files of the package manager allow it.
     :param clean: remove the environment (its location and prefix) first when it
-                  exists. Without `clean`, the requirements are installed in the
-                  existing environment.
+                  exists. A directory without a python environment is not removed.
+                  Without `clean`, the requirements are installed in the existing
+                  environment.
     :param confirm: called with a description of each installation and removal,
                     before it starts.
     :param native_dirs: let the package manager decide where the location and the
                         prefix of the environment are, instead of
                         `~/.ewoks/envs`. Ignored when `env_root` is given.
-    :raises ValueError: no environment name, the package manager cannot install in
-                        the current environment or the environment to remove is not
-                        a python environment
+    :raises ValueError: no environment name or the package manager cannot install in
+                        the current environment
     :raises RuntimeError: environment creation or installation failed
     """
     if env_name is None:
@@ -223,7 +225,7 @@ def install_requirements(
                 )
             manager = get_in_place_installer()
         location = None
-        remove = False
+        remove: List[Path] = []
         environment = Environment.current()
         destination = "the current python environment"
     else:
@@ -237,10 +239,13 @@ def install_requirements(
         if python_version is None:
             python_version = requirements.python.version or None
         environment = manager.environment(location)
-        remove = clean and location.exists()
-        if remove:
-            _assert_environment(location)
-        if location.exists() and not remove:
+        remove = _existing_directories(manager, location) if clean else []
+        if clean and location.exists() and not remove:
+            logger.warning(
+                "'%s' is not removed because it is not a python environment", location
+            )
+            destination = f"a new workflow environment in '{location}'"
+        elif location.exists() and not remove:
             logger.warning(
                 "The workflow environment in '%s' already exists: the requirements "
                 "are installed in it",
@@ -276,14 +281,12 @@ def install_requirements(
     if location is not None:
         if remove:
             if confirm is not None:
-                described = " and ".join(
-                    f"'{path}'" for path in environment.directories
-                )
+                described = " and ".join(f"'{path}'" for path in remove)
                 confirm(
                     "This will remove the existing workflow environment in "
                     f"{described}."
                 )
-            for path in environment.directories:
+            for path in remove:
                 shutil.rmtree(path)
         if remove or not environment.exists():
             if native_dirs:
@@ -327,18 +330,18 @@ def install_requirements(
     return environment
 
 
-def _assert_environment(location: Path) -> None:
-    """Only a python environment is removed to create a new one.
-
-    :raises ValueError: the location is not a python environment
-    """
-    try:
-        find_environment(location)
-    except ValueError:
-        raise ValueError(
-            f"'{location}' is not a python environment: remove it yourself to "
-            "create an environment there"
-        ) from None
+def _existing_directories(manager: BaseManager, location: Path) -> List[Path]:
+    """Directories of the workflow environment at this location. Empty when there is
+    none. Another package manager can have created the environment."""
+    others = (manager_cls() for manager_cls in get_supported_managers().values())
+    for candidate in (manager, *others):
+        environments = candidate.find_environments(location)
+        if environments:
+            directories = [
+                path for environment in environments for path in environment.directories
+            ]
+            return list(dict.fromkeys(directories))
+    return []
 
 
 def _warn_about_python_mismatch(

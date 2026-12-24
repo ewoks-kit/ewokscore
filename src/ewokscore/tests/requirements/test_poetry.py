@@ -1,6 +1,7 @@
 """Tests specific to the poetry package manager."""
 
 import os
+import shutil
 import sys
 import venv
 from pathlib import Path
@@ -117,6 +118,32 @@ def test_create_environment_location(native_dirs, tmp_path):
         environment = PoetryManager().create_environment(location)
         assert environment.prefix == location / ".venv"
     assert find_environment(location) == environment
+
+
+@pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")
+@pytest.mark.parametrize("manager_name", ["poetry", "pip-venv"])
+def test_clean_prefix_outside_project(manager_name, monkeypatch, tmp_path):
+    """The prefix in `virtualenvs.path` is removed, also when another package manager
+    installs or when poetry is not on the `PATH`."""
+    location = tmp_path / "project"
+    old = PoetryManager().create_native_environment(location)
+    marker = old.prefix / "marker"
+    marker.touch()
+    command = ()
+    if manager_name == "poetry":
+        command = (shutil.which("poetry"),)
+        monkeypatch.setenv("PATH", os.defpath)
+
+    install_requirements(
+        _requirements(),
+        env_name="project",
+        env_root=tmp_path,
+        manager_name=manager_name,
+        manager_command=command,
+        clean=True,
+    )
+
+    assert not marker.exists()
 
 
 @pytest.mark.skipif(PoetryManager().version() is None, reason="poetry is not installed")

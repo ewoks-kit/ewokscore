@@ -106,11 +106,10 @@ class PixiManager(BaseManager):
 
         :raises ValueError: several environments and none is the default one
         """
-        environments = {}
-        for prefix in sorted((Path(location) / ".pixi" / "envs").glob("*")):
-            environment = _workspace_environment(location, prefix.name)
-            if environment.exists():
-                environments[prefix.name] = environment
+        environments = {
+            environment.prefix.name: environment
+            for environment in self.find_environments(location)
+        }
         if not environments:
             return None
         if len(environments) == 1:
@@ -135,6 +134,14 @@ class PixiManager(BaseManager):
         raise ValueError(
             f"{env_message}\nRerun with the path of one of them in --env, {example}"
         )
+
+    def find_environments(self, location: Union[str, Path]) -> List[Environment]:
+        """All existing environments of the pixi workspace in `location`."""
+        environments = [
+            _workspace_environment(location, prefix.name)
+            for prefix in sorted((Path(location) / ".pixi" / "envs").glob("*"))
+        ]
+        return [environment for environment in environments if environment.exists()]
 
     def files_environment(
         self, requirements: BaseRequirements, environment: Environment

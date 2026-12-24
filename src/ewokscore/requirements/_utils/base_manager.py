@@ -212,6 +212,12 @@ class BaseManager:
             return environment
         return None
 
+    def find_environments(self, location: Union[str, Path]) -> List[Environment]:
+        """All existing environments at this location. Package managers that can have
+        several environments at one location override this."""
+        environment = self.find_environment(location)
+        return [environment] if environment is not None else []
+
     def files_environment(
         self, requirements: BaseRequirements, environment: Environment
     ) -> Environment:
