@@ -6,6 +6,11 @@ from pathlib import Path
 import pytest
 
 from ...requirements import find_environment
+from ...requirements import install_requirements
+from ...requirements._utils.parse import parse_requirements
+from .utils import DISTRIBUTIONS
+from .utils import PYTHON_VERSION
+from .utils import manager_requirements
 
 _INTERPRETERS = [
     ("linux", Path("bin", "python")),
@@ -63,3 +68,46 @@ def test_pixi_environments(names, expected, monkeypatch, tmp_path, caplog):
     else:
         assert find_environment(tmp_path).prefix == envs / expected
         assert ("Several pixi environments" in caplog.text) == (len(names) > 1)
+
+
+def _install_clean(env_root: Path) -> None:
+    requirements = parse_requirements(
+        manager_requirements(
+            "pip-venv", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=env_root,
+        manager_name="pip-venv",
+        clean=True,
+    )
+    assert environment.exists()
+
+
+def test_clean_several_pixi_environments(tmp_path):
+    """A pixi workspace is removed, also when no environment is the default one."""
+    location = tmp_path / "environment"
+    for name in ("test", "docs"):
+        prefix = location / ".pixi" / "envs" / name
+        for _, relative in _INTERPRETERS:
+            python = prefix / relative
+            python.parent.mkdir(parents=True, exist_ok=True)
+            python.touch()
+
+    _install_clean(tmp_path)
+
+    assert not (location / ".pixi").exists()
+
+
+def test_clean_without_environment(tmp_path, caplog):
+    """A directory without a python environment is not removed."""
+    marker = tmp_path / "environment" / "marker"
+    marker.parent.mkdir()
+    marker.touch()
+
+    _install_clean(tmp_path)
+
+    assert marker.exists()
+    assert "is not removed" in caplog.text
