@@ -85,6 +85,7 @@ def _distribution_from_metadata(
     original_url = direct_url.get("url", "")
     url = remove_credentials(original_url)
     credentials_removed = url != original_url
+    subdirectory = direct_url.get("subdirectory")
     has_info = False
 
     if not has_info and "vcs_info" in direct_url:
@@ -95,6 +96,7 @@ def _distribution_from_metadata(
                 git_info = models.GitInfo(
                     commit=commit_id,
                     remote=url,
+                    subdirectory=subdirectory,
                     uncommitted_changes=False,
                     credentials_removed=credentials_removed,
                 )
@@ -120,6 +122,8 @@ def _distribution_from_metadata(
             else:
                 hashes = {}
 
+            if subdirectory:
+                url = f"{url}#subdirectory={subdirectory}"
             archive_info = models.ArchiveInfo(
                 url=url, hashes=hashes, credentials_removed=credentials_removed
             )

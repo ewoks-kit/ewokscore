@@ -31,6 +31,14 @@ def test_editable_ssh_vcs_url_normalized(caplog):
     assert "to 'querypool @ git+https" in caplog.text
 
 
+def test_editable_vcs_url_subdirectory():
+    requirement = "-e git+https://host/repo.git@123#egg=mypackage&subdirectory=sub"
+
+    assert requirements_txt.sanitize([requirement]) == [
+        "mypackage @ git+https://host/repo.git@123#subdirectory=sub"
+    ]
+
+
 @pytest.mark.parametrize("exists", [True, False])
 def test_editable_local_path_with_comment_replacement(tmp_path, caplog, exists):
     path = tmp_path / "repo_name"
@@ -158,6 +166,18 @@ def test_manifest_requirements_without_comments():
                 "git": {
                     "commit": "123",
                     "remote": "https://host/repo.git",
+                },
+            },
+        ),
+        (
+            "mypackage @ git+https://host/repo.git@123#subdirectory=sub",
+            {
+                "name": "mypackage",
+                "version": "",
+                "git": {
+                    "commit": "123",
+                    "remote": "https://host/repo.git",
+                    "subdirectory": "sub",
                 },
             },
         ),

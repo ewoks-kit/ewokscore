@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from ...requirements import install_requirements
+from ...requirements._utils import requirements_txt
 from ...requirements._utils.metadata import from_python
 from ...requirements._utils.metadata.models import Distribution
 from ...requirements._utils.parse import parse_requirements
@@ -49,6 +50,42 @@ def test_editable_git_clone(credentials, tmp_path, caplog):
     assert warned == bool(credentials)
     assert "secret" not in caplog.text
     assert "may not be possible" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "direct_url, requirement",
+    [
+        (
+            {
+                "url": "https://host/repo.git",
+                "vcs_info": {"vcs": "git", "commit_id": "123"},
+                "subdirectory": "sub",
+            },
+            "mypackage @ git+https://host/repo.git@123#subdirectory=sub",
+        ),
+        (
+            {
+                "url": "https://host/repo.tar.gz",
+                "archive_info": {"hashes": {"sha256": "123"}},
+                "subdirectory": "sub",
+            },
+            "mypackage @ https://host/repo.tar.gz#subdirectory=sub&sha256=123",
+        ),
+    ],
+)
+def test_subdirectory(direct_url, requirement, tmp_path):
+    distribution = _distribution(tmp_path, direct_url)
+
+    assert requirements_txt.manifest_requirements([distribution]) == [requirement]
+
+
+def test_editable_git_clone_subdirectory(tmp_path):
+    project = _git_clone(tmp_path, "https://host/repo.git") / "python" / "mypackage"
+    project.mkdir(parents=True)
+
+    distribution = _distribution(tmp_path, _editable(project))
+
+    assert distribution.git.subdirectory == "python/mypackage"
 
 
 @pytest.mark.parametrize(

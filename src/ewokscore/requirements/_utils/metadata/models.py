@@ -62,6 +62,14 @@ class GitInfo(BaseModel):
         ),
         examples=["https://github.com/ewoks-kit/ewokscore.git"],
     )
+    subdirectory: Optional[str] = Field(
+        default=None,
+        description=(
+            "Directory of the python project in the repository, when it is not the "
+            "root directory."
+        ),
+        examples=["python/mypackage"],
+    )
     uncommitted_changes: bool = Field(
         default=False,
         description=(
@@ -82,7 +90,11 @@ class GitInfo(BaseModel):
 
 class ArchiveInfo(BaseModel):
     url: str = Field(
-        description="Archive from which the distribution was installed.",
+        description=(
+            "Archive from which the distribution was installed. The fragment "
+            "`#subdirectory=<directory>` gives the directory of the python project "
+            "when it is not the root directory."
+        ),
         examples=["https://host/ewokscore-5.1.0-py3-none-any.whl"],
     )
     hashes: Dict[str, str] = Field(

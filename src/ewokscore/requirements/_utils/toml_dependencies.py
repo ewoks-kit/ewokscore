@@ -5,6 +5,7 @@ use the same syntax.
 
 import json
 import logging
+from typing import Dict
 from typing import List
 from typing import Sequence
 
@@ -30,12 +31,34 @@ def dependency_lines(requirements: Sequence[str]) -> List[str]:
 def _specification(requirement: Requirement) -> str:
     """Version, URL or git reference of a dependency."""
     if requirement.url:
-        if requirement.url.startswith("git+"):
-            url, _, revision = requirement.url[len("git+") :].rpartition("@")
-            if url:
-                return f"{{ git = {json.dumps(url)}, rev = {json.dumps(revision)} }}"
-            return f"{{ git = {json.dumps(revision)} }}"
-        return f"{{ url = {json.dumps(requirement.url)} }}"
+        reference = _reference(requirement.url)
+        items = ", ".join(
+            f"{key} = {json.dumps(val)}" for key, val in reference.items()
+        )
+        return f"{{ {items} }}"
     if requirement.specifier:
         return json.dumps(str(requirement.specifier))
     return '"*"'
+
+
+def _reference(url: str) -> Dict[str, str]:
+    """Fields for a direct reference URL."""
+    url, _, fragment = url.partition("#")
+    subdirectory = {}
+    others = []
+    for part in fragment.split("&"):
+        key, _, value = part.partition("=")
+        if key == "subdirectory":
+            subdirectory = {key: value}
+        elif part:
+            others.append(part)
+
+    if url.startswith("git+"):
+        repository, _, revision = url[len("git+") :].rpartition("@")
+        if repository:
+            return {"git": repository, "rev": revision, **subdirectory}
+        return {"git": revision, **subdirectory}
+
+    if others:
+        url = f"{url}#{'&'.join(others)}"
+    return {"url": url, **subdirectory}

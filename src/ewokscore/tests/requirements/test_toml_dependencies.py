@@ -12,6 +12,8 @@ def test_dependency_lines():
         "mypackag1",
         "mypackage2 @ git+https://host/group/repo.git@123",
         "mypackage3 @ https://host/mypackage3-1.0-py3-none-any.whl",
+        "mypackage4 @ git+https://host/group/repo.git@123#subdirectory=sub",
+        "mypackage5 @ https://host/repo.tar.gz#subdirectory=sub&sha256=123",
     ]
 
     assert toml_dependencies.dependency_lines(requirements) == [
@@ -19,6 +21,10 @@ def test_dependency_lines():
         '"mypackag1" = "*"',
         '"mypackage2" = { git = "https://host/group/repo.git", rev = "123" }',
         '"mypackage3" = { url = "https://host/mypackage3-1.0-py3-none-any.whl" }',
+        '"mypackage4" = { git = "https://host/group/repo.git", rev = "123", '
+        'subdirectory = "sub" }',
+        '"mypackage5" = { url = "https://host/repo.tar.gz#sha256=123", '
+        'subdirectory = "sub" }',
     ]
 
 
