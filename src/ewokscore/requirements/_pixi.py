@@ -180,7 +180,7 @@ class PixiManager(BaseManager):
         python = conda_channel.python_specifier(python_version)
         return f"""[workspace]
 name = {json.dumps(_WORKSPACE_NAME)}
-channels = {json.dumps(self._channels())}
+channels = {json.dumps(pixi.default_channels(self._cmd_args))}
 platforms = [{json.dumps(pixi.platform(self._cmd_args))}]
 
 [dependencies]
@@ -188,14 +188,6 @@ python = {json.dumps(python)}
 
 [pypi-dependencies]
 {pypi_dependencies}"""
-
-    def _channels(self) -> List[str]:
-        """Channels that `pixi init` puts in a new workspace."""
-        try:
-            return pixi.default_channels(self._cmd_args)
-        except RuntimeError:
-            # Default of pixi when its configuration has no channels
-            return ["conda-forge"]
 
 
 def _workspace_environment(location: Union[str, Path], name: str) -> Environment:
