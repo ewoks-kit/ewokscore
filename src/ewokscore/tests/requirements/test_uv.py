@@ -123,3 +123,45 @@ def test_install_in_workspace(tmp_path):
     assert environment.prefix == tmp_path / "environment" / ".venv"
     assert_installed(environment, DISTRIBUTIONS)
     assert not (tmp_path / "uv.lock").exists()
+
+
+@pytest.mark.skipif(UvManager().version() is None, reason="uv is not installed")
+@pytest.mark.parametrize("native_dirs", [False, True])
+def test_install_with_project_environment(native_dirs, monkeypatch, tmp_path):
+    """`UV_PROJECT_ENVIRONMENT` moves the environment of a workflow out of the
+    project, only with `native_dirs`."""
+    elsewhere = tmp_path / "elsewhere"
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(elsewhere))
+    monkeypatch.chdir(tmp_path)
+    requirements = parse_requirements(
+        manager_requirements(
+            "uv", distributions=DISTRIBUTIONS, python_version=PYTHON_VERSION
+        )
+    )
+
+    environment = install_requirements(
+        requirements,
+        env_name="environment",
+        env_root=None if native_dirs else tmp_path / "envs",
+        manager_name="uv",
+        native_dirs=native_dirs,
+    )
+
+    assert_installed(environment, DISTRIBUTIONS)
+    expected = elsewhere if native_dirs else environment.location / ".venv"
+    assert environment.prefix == expected
+    assert elsewhere.exists() == native_dirs
+    assert find_environment(environment.location) == environment
+
+
+@pytest.mark.skipif(UvManager().version() is None, reason="uv is not installed")
+def test_project_environment_of_other_manager(monkeypatch, tmp_path):
+    """uv does not claim the project of another package manager when
+    `UV_PROJECT_ENVIRONMENT` is an existing environment."""
+    shared = tmp_path / "shared"
+    UvManager().create_environment(shared)
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(shared / ".venv"))
+    project = tmp_path / "project"
+    write_files(project, {"pyproject.toml": "[tool.poetry]\npackage-mode = false\n"})
+
+    assert UvManager().find_environment(project) is None

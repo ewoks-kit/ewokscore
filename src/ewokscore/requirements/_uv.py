@@ -8,6 +8,7 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
+from typing import Union
 
 from pydantic import Field
 
@@ -21,6 +22,7 @@ from ._utils.files import temporary_files
 from ._utils.files import write_files
 from ._utils.metadata import models
 from .environment import Environment
+from .environment import python_executable
 
 _PYPROJECT_FILENAME = "pyproject.toml"
 _LOCK_FILENAME = "uv.lock"
@@ -49,6 +51,10 @@ class UvManager(BaseManager):
     `pyproject.toml` and `uv.lock` are stored as the manager files. Otherwise no
     files are stored and the stored python distributions describe the
     environment.
+
+    The location of an environment is a uv project. The prefix is the `.venv`
+    directory of the project, except for `create_native_environment`: then uv
+    decides, and the prefix can be outside the project.
 
     The command invokes uv. For example `UvManager("/path/to/uv")`.
     """
@@ -91,11 +97,47 @@ class UvManager(BaseManager):
         """
         :raises RuntimeError: creation failed
         """
-        environment = self.environment(location)
-        # Without a python request, uv selects one of its own interpreters
-        python = python_version or sys.executable
-        uv.create_venv(self._cmd_args, environment.prefix, python)
+        return self._create_environment(super().environment(location), python_version)
+
+    def create_native_environment(
+        self, location: Path, python_version: Optional[str] = None
+    ) -> Environment:
+        """uv decides where the prefix is, like for `uv sync`.
+
+        :raises RuntimeError: creation failed
+        """
+        # The project that the environment belongs to (see `environment`)
+        write_files(location, {_PYPROJECT_FILENAME: _pyproject([], "")})
+        uv.create_project_venv(self._cmd_args, location, _python(python_version))
+        return self.environment(location)
+
+    def _create_environment(
+        self, environment: Environment, python_version: Optional[str]
+    ) -> Environment:
+        uv.create_venv(self._cmd_args, environment.prefix, _python(python_version))
         return environment
+
+    def environment(self, location: Union[str, Path]) -> Environment:
+        """Environment of the project at this location. The prefix is the `.venv`
+        directory of the project or, when the project has none, the environment
+        that `uv sync` uses for the project."""
+        environment = super().environment(location)
+        if environment.exists() or not _is_project(environment.location):
+            return environment
+        prefix = self._project_prefix(environment.location)
+        return Environment(
+            location=environment.location, python=python_executable(prefix)
+        )
+
+    def _project_prefix(self, project: Path) -> Path:
+        """Prefix of the environment that `uv sync` uses for this project."""
+        try:
+            return uv.project_prefix(self._cmd_args, project)
+        except RuntimeError:
+            # Older uv versions have no JSON output: the documented rule of `uv sync`
+            return project / os.environ.get(
+                "UV_PROJECT_ENVIRONMENT", self.ENVIRONMENT_SUBDIR
+            )
 
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
@@ -129,7 +171,7 @@ class UvManager(BaseManager):
     ) -> None:
         if self._owns(environment):
             write_files(environment.location, _workspace_root(files))
-            uv.sync(self._cmd_args, environment.location)
+            uv.sync(self._cmd_args, environment.location, environment.prefix)
             return
 
         # An environment that is not a uv project can only be filled through the
@@ -147,7 +189,9 @@ class UvManager(BaseManager):
     ) -> None:
         if self._owns(environment):
             # Versions can change when the project does not pin them
-            uv.add(self._cmd_args, environment.location, *specifiers)
+            uv.add(
+                self._cmd_args, environment.location, environment.prefix, *specifiers
+            )
             return
 
         constraints = requirements_txt.version_constraints(
@@ -194,9 +238,18 @@ def _workspace_root(files: Mapping[str, str]) -> Dict[str, str]:
     return {**files, _PYPROJECT_FILENAME: f"{pyproject}\n[tool.uv.workspace]\n"}
 
 
+def _python(python_version: Optional[str]) -> str:
+    """Python request for `uv venv`."""
+    # Without a python request, uv selects one of its own interpreters
+    return python_version or sys.executable
+
+
 def _is_project(directory: Path) -> bool:
     """Directory is a uv project."""
-    return (directory / _LOCK_FILENAME).is_file()
+    if (directory / _LOCK_FILENAME).is_file():
+        return True
+    pyproject = read_files(directory, _PYPROJECT_FILENAME).get(_PYPROJECT_FILENAME, "")
+    return "[tool.uv" in pyproject
 
 
 def _created_by_uv(prefix: Path) -> bool:
