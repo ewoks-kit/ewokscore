@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EwoksGraph` accepts a graph without `id`.
 - `EwoksGraph` rejects `default_error_attributes` with `conditions`.
 - The `id` and `name` of a workflow parameter target in `EwoksGraph` have the types of a node id and an input name.
+- `generate_requirements`: the `requirements.txt` of pip-venv has no local paths.
 
 ## [5.1.0rc10] - 2026-12-11
 

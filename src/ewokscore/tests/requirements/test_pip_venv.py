@@ -5,6 +5,7 @@ import sys
 import venv
 
 import pytest
+from packaging.requirements import Requirement
 
 from ...requirements._pip_venv import PipVenvManager
 from ...requirements._utils.requirements_txt import REQUIREMENTS_FILENAME
@@ -38,12 +39,14 @@ def test_never_active():
 
 
 def test_gather_requirements_txt():
-    """The current environment is described in `requirements.txt` format."""
+    """The current environment is described in `requirements.txt` format. A new
+    environment has its own pip."""
     requirements = PipVenvManager().gather_requirements()
 
     lines = requirements.manager.files[REQUIREMENTS_FILENAME].splitlines()
-    assert lines
-    assert any("ewokscore" in requirement for requirement in lines)
+    names = [Requirement(line).name for line in lines]
+    assert "ewokscore" in names
+    assert "pip" not in names
 
 
 def test_create_environment_python_version(env_root):
