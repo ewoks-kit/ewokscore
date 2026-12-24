@@ -20,6 +20,8 @@ from ._utils.files import read_files
 from ._utils.files import temporary_files
 from ._utils.files import write_files
 from ._utils.metadata import models
+from ._utils.python_prefix import is_activated_virtual_environment
+from ._utils.python_prefix import is_virtual_environment
 from .environment import Environment
 
 _PYPROJECT_FILENAME = "pyproject.toml"
@@ -71,10 +73,11 @@ class UvManager(BaseManager):
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
-        return (
-            "UV" in os.environ
-            or _created_by_uv(Path(sys.prefix))
-            or _is_project(Path(sys.prefix).parent)
+        prefix = Path(sys.prefix)
+        if "UV" in os.environ and is_activated_virtual_environment(prefix):
+            return True
+        return _created_by_uv(prefix) or (
+            is_virtual_environment(prefix) and _is_project(prefix.parent)
         )
 
     @classmethod

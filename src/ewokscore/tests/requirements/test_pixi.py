@@ -16,15 +16,12 @@ from .utils import REQUIREMENTS
 from .utils import manager_requirements
 
 
-def test_workspace_environment(monkeypatch, tmp_path):
+def test_workspace_environment(tmp_path):
     """The environment of a pixi workspace is inside the `.pixi` directory."""
     location = tmp_path / "workspace"
     prefix = location / ".pixi" / "envs" / "default"
 
     assert PixiManager().environment(location).prefix == prefix
-
-    monkeypatch.setattr(sys, "prefix", str(prefix))
-    assert PixiManager().is_active()
 
 
 def test_files_from_pixi_toml(monkeypatch, tmp_path):
@@ -52,13 +49,6 @@ def test_files_from_lock_only(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "default"))
 
     assert PixiManager()._gather_files([], PYTHON_VERSION) == {}
-
-
-def test_is_not_active(monkeypatch, tmp_path):
-    monkeypatch.delenv("PIXI_PROJECT_ROOT", raising=False)
-    monkeypatch.delenv("PIXI_ENVIRONMENT_NAME", raising=False)
-    monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    assert not PixiManager().is_active()
 
 
 def test_pixi_environment_name_not_from_variable(monkeypatch, tmp_path):

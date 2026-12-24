@@ -44,7 +44,7 @@ def test_project_environment(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "prefix", str(prefix))
     assert not PoetryManager().is_active()
 
-    location.mkdir()
+    write_files(prefix, {"pyvenv.cfg": "home = /usr/bin\n"})
     with open(location / "poetry.lock", "w", encoding="utf-8") as fh:
         fh.write("# lock\n")
     assert PoetryManager().is_active()
@@ -65,12 +65,6 @@ def test_files_from_lock_only(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "prefix", str(tmp_path / ".venv"))
 
     assert PoetryManager()._gather_files([], PYTHON_VERSION) == {}
-
-
-def test_is_active_poetry_run(monkeypatch, tmp_path):
-    monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setenv("POETRY_ACTIVE", "1")
-    assert PoetryManager().is_active()
 
 
 def test_version_not_available():

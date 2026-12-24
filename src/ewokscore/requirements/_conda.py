@@ -1,5 +1,4 @@
 import logging
-import os
 import platform
 import shutil
 import sys
@@ -23,6 +22,8 @@ from ._utils.base_manager import BaseManagerInfo
 from ._utils.base_manager import BaseRequirements
 from ._utils.files import temporary_files
 from ._utils.metadata import models
+from ._utils.python_prefix import is_conda_environment
+from ._utils.python_prefix import is_pixi_environment
 from .environment import Environment
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,8 @@ class CondaManager(BaseManager):
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
-        return "CONDA_PREFIX" in os.environ or _is_conda_environment(Path(sys.prefix))
+        prefix = Path(sys.prefix)
+        return is_conda_environment(prefix) and not is_pixi_environment(prefix)
 
     def create_environment(
         self, location: Path, python_version: Optional[str] = None
@@ -101,7 +103,7 @@ class CondaManager(BaseManager):
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
-        if not _is_conda_environment(Path(sys.prefix)):
+        if not is_conda_environment(Path(sys.prefix)):
             logger.warning(
                 "The current python environment is not a conda environment. It will "
                 "be reproduced from the installed python distributions."
@@ -188,7 +190,3 @@ def _without_environment_location(environment_yml: str) -> str:
         for line in environment_yml.splitlines()
         if not line.startswith(("name:", "prefix:"))
     )
-
-
-def _is_conda_environment(prefix: Path) -> bool:
-    return (prefix / "conda-meta").is_dir()

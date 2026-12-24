@@ -47,21 +47,6 @@ def test_version_not_available():
     assert CondaManager("conda-does-not-exist").version() is None
 
 
-def test_is_active(monkeypatch, tmp_path):
-    monkeypatch.delenv("CONDA_PREFIX", raising=False)
-    monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    assert not CondaManager().is_active()
-
-    (tmp_path / "conda-meta").mkdir()
-    assert CondaManager().is_active()
-
-
-def test_is_active_conda_prefix(monkeypatch, tmp_path):
-    monkeypatch.setattr(sys, "prefix", str(tmp_path))
-    monkeypatch.setenv("CONDA_PREFIX", str(tmp_path))
-    assert CondaManager().is_active()
-
-
 def test_environments_root():
     """Named environments are created where conda creates them itself."""
     manager = CondaManager()

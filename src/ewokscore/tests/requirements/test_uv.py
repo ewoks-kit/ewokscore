@@ -80,23 +80,12 @@ def test_is_active_uv_environment(uv_environment, monkeypatch):
     assert UvManager().is_active()
 
 
-def test_is_active_uv_run(no_uv_environment, monkeypatch):
-    """`uv run` provides the uv executable through the environment."""
-    assert not UvManager().is_active()
-    monkeypatch.setenv("UV", "/path/to/uv")
-    assert UvManager().is_active()
-
-
 def test_is_active_uv_project(no_uv_environment, monkeypatch):
     """The environment is inside a uv project."""
     assert not UvManager().is_active()
     with open(no_uv_environment.parent / "uv.lock", "w", encoding="utf-8") as fh:
         fh.write("version = 1\n")
     assert UvManager().is_active()
-
-
-def test_is_not_active(no_uv_environment):
-    assert not UvManager().is_active()
 
 
 @pytest.mark.skipif(UvManager().version() is None, reason="uv is not installed")

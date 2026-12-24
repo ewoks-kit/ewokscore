@@ -25,6 +25,7 @@ from ._utils.files import read_files
 from ._utils.files import temporary_files
 from ._utils.files import write_files
 from ._utils.metadata import models
+from ._utils.python_prefix import is_pixi_environment
 from .environment import Environment
 
 logger = logging.getLogger(__name__)
@@ -84,11 +85,7 @@ class PixiManager(BaseManager):
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
-        return (
-            "PIXI_PROJECT_ROOT" in os.environ
-            or "PIXI_ENVIRONMENT_NAME" in os.environ
-            or _is_workspace_environment(Path(sys.prefix))
-        )
+        return is_pixi_environment(Path(sys.prefix))
 
     def create_environment(
         self, location: Path, python_version: Optional[str] = None
