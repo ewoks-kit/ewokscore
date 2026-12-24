@@ -22,14 +22,6 @@ def version(python: Union[str, Path]) -> Optional[str]:
     return match.group(1)
 
 
-def freeze(python: Union[str, Path]) -> str:
-    """Installed distributions in `requirements.txt` format.
-
-    :raises RuntimeError: command failed
-    """
-    return _process.check_output(python, "-m", "pip", "freeze")
-
-
 def list_config(python: Union[str, Path]) -> str:
     """Lines like `global.index-url='https://pypi.org/simple'`.
 

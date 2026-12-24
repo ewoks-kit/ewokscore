@@ -395,8 +395,6 @@ if __name__ == "__main__":
     import time
     from pprint import pprint
 
-    from ._utils import requirements_txt
-
     t0 = time.perf_counter()
 
     try:
@@ -408,20 +406,3 @@ if __name__ == "__main__":
         pprint(requirements.model_dump())
     finally:
         print("Freeze time:", time.perf_counter() - t0)
-
-    pip_freeze = requirements.manager.files[
-        requirements_txt.REQUIREMENTS_FILENAME
-    ].splitlines()
-
-    dists_freeze = requirements_txt.distributions_requirements(
-        requirements.python.distributions
-    )
-    dists_freeze = [s for s in dists_freeze if not s.startswith("#")]
-
-    print()
-    print("pip freeze has these extra's:")
-    pprint(set(pip_freeze) - set(dists_freeze))
-
-    print()
-    print("native freeze has these extra's:")
-    pprint(set(dists_freeze) - set(pip_freeze))
