@@ -24,6 +24,7 @@ from ._utils.detect import get_installer
 from ._utils.detect import get_manager
 from ._utils.metadata import last_resort
 from ._utils.metadata.from_python import current_requirements
+from ._utils.metadata.models import Distribution
 from .environment import EWOKS_ENVIRONMENTS_ROOT
 from .environment import Environment
 
@@ -236,6 +237,8 @@ def install_requirements(
         else:
             destination = f"a new workflow environment in '{location}'"
 
+    _warn_about_sources(requirements.python.distributions)
+
     # The environment is created after the confirmation of the first installation
     native = manager.is_native(requirements, environment)
     if native:
@@ -327,6 +330,24 @@ def _assert_environment(location: Path) -> None:
             f"'{location}' is not a python environment: remove it yourself to "
             "create an environment there"
         ) from None
+
+
+def _warn_about_sources(distributions: Sequence[Distribution]) -> None:
+    """Warn about distributions that may not be installable by this user."""
+    for distribution in distributions:
+        git, archive = distribution.git, distribution.archive
+        if git and git.credentials_removed:
+            url = git.remote
+        elif archive and archive.credentials_removed:
+            url = archive.url
+        else:
+            continue
+        logger.warning(
+            "%s was installed with credentials: access to '%s' may be needed to "
+            "install it",
+            distribution.name,
+            url,
+        )
 
 
 def _warn_about_python_mismatch(

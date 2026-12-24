@@ -6,7 +6,10 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 from typing import Dict
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
+from ...urls import remove_credentials
 from .. import models
 from . import _git
 
@@ -71,7 +74,9 @@ def _distribution_from_metadata(
     except Exception:
         direct_url = {}
 
-    url = direct_url.get("url", "")
+    original_url = direct_url.get("url", "")
+    url = remove_credentials(original_url)
+    credentials_removed = url != original_url
     has_info = False
 
     if not has_info and "vcs_info" in direct_url:
@@ -80,13 +85,16 @@ def _distribution_from_metadata(
             commit_id = vcs_info.get("commit_id")
             if commit_id:
                 git_info = models.GitInfo(
-                    commit=commit_id, remote=url, uncommitted_changes=False
+                    commit=commit_id,
+                    remote=url,
+                    uncommitted_changes=False,
+                    credentials_removed=credentials_removed,
                 )
                 has_info = True
 
     if not has_info and "dir_info" in direct_url:
         if url.startswith("file://") or "://" not in url:
-            path = Path(url.replace("file://", ""))
+            path = _path_from_url(url)
             if path.exists():
                 git_info = _git.git_info_from_path(path)
                 has_info = git_info is not None
@@ -104,8 +112,19 @@ def _distribution_from_metadata(
             else:
                 hashes = {}
 
-            archive_info = models.ArchiveInfo(url=url, hashes=hashes)
+            archive_info = models.ArchiveInfo(
+                url=url, hashes=hashes, credentials_removed=credentials_removed
+            )
             has_info = True
+
+    source = git_info or archive_info
+    if source and source.credentials_removed:
+        logger.warning(
+            "The credentials in the URL of %s are not saved: access to '%s' may be "
+            "needed to install it",
+            name,
+            git_info.remote if git_info else url,
+        )
 
     return models.Distribution(
         name=name,
@@ -114,3 +133,9 @@ def _distribution_from_metadata(
         archive=archive_info,
         installer=installer,
     )
+
+
+def _path_from_url(url: str) -> Path:
+    if url.startswith("file://"):
+        return Path(url2pathname(urlparse(url).path))
+    return Path(url)
