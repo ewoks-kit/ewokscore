@@ -237,7 +237,8 @@ def _normalize_git_url(url: str, preserve_ssh: bool = False) -> str:
 
     # Explicit SSH URL
     if url.startswith("ssh://"):
-        if preserve_ssh:
+        # The port of the SSH server is not the port of the HTTPS server
+        if preserve_ssh or urlparse(url).port:
             return f"git+{url}"
 
         # ssh://git@host/group/repo.git -> https://host/group/repo.git
@@ -321,7 +322,7 @@ def _normalize_requirement(requirement: str) -> Tuple[str, str]:
 def _format_requirement(req: Requirement) -> str:
     """Convert requirement to a string and replace ssh with https"""
     if req.url and req.url.startswith("git+ssh://"):
-        https_url = re.sub(r"^git\+ssh://git@", "git+https://", req.url)
+        https_url = re.sub(r"^git\+ssh://git@([^/:]+/)", r"git+https://\1", req.url)
         return f"{req.name} @ {https_url}"
     return str(req)
 

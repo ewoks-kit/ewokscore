@@ -2,6 +2,7 @@ import json
 import logging
 import platform
 import re
+import sys
 from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
@@ -9,9 +10,13 @@ from typing import Any
 from typing import Dict
 from typing import Optional
 
+from packaging.utils import canonicalize_name
+
+from ... import pip_config
 from ...urls import local_path
 from ...urls import remove_credentials
 from .. import models
+from . import _conda
 from . import _git
 from . import _vcs
 
@@ -28,9 +33,20 @@ def current_requirements() -> Dict[str, Any]:
         for distribution in map(_distribution_from_metadata, metadata.distributions())
         if distribution is not None
     ]
+
+    conda_packages = _conda.conda_packages(Path(sys.prefix))
+    for distribution in distributions:
+        if distribution.installer == "conda":
+            key = canonicalize_name(distribution.name), distribution.version
+            distribution.conda = conda_packages.get(key)
+
     return dict(
         system=_system_metadata(),
-        python={**_python_metadata(), "distributions": distributions},
+        python={
+            **_python_metadata(),
+            "package_indexes": pip_config.package_indexes(),
+            "distributions": distributions,
+        },
     )
 
 

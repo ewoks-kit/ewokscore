@@ -12,6 +12,7 @@ import pytest
 from ...requirements import install_requirements
 from ...requirements._utils import requirements_txt
 from ...requirements._utils.metadata import from_python
+from ...requirements._utils.metadata.from_python._conda import conda_packages
 from ...requirements._utils.metadata.from_python._vcs import vcs_info_from_path
 from ...requirements._utils.metadata.models import Distribution
 from ...requirements._utils.parse import parse_requirements
@@ -271,6 +272,56 @@ def test_install_warnings(fields, warning, files, tmp_path, caplog):
         )
 
     assert warning in caplog.text
+
+
+def test_conda_packages(tmp_path):
+    """The name of a conda package can differ from the name of its distribution."""
+    record = {
+        "name": "msgpack-python",
+        "url": "https://host/t/token/channel/linux-64/msgpack-python-1.1.2-py312_0.conda",
+        "sha256": "123",
+        "files": [
+            "bin/python",
+            "lib/python3.12/site-packages/msgpack-1.1.2.dist-info/METADATA",
+        ],
+    }
+    local = {
+        "name": "local",
+        "url": "file:///dir/linux-64/local-1.0-0.conda",
+        "files": ["lib/python3.12/site-packages/local-1.0.dist-info/METADATA"],
+    }
+    (tmp_path / "conda-meta").mkdir()
+    for package in (record, local):
+        filename = tmp_path / "conda-meta" / f"{package['name']}.json"
+        filename.write_text(json.dumps(package))
+
+    packages = conda_packages(tmp_path)
+
+    assert list(packages) == [("msgpack", "1.1.2")]
+    info = packages["msgpack", "1.1.2"]
+    url = "https://host/channel/linux-64/msgpack-python-1.1.2-py312_0.conda"
+    assert info.url == url
+    assert info.hashes == {"sha256": "123"}
+    assert info.credentials_removed
+
+
+def test_install_warnings_other_configuration(tmp_path, caplog):
+    """The workflow comes from a computer with another platform and package index."""
+    distribution = Distribution(name="mypackage", version="1.0")
+    metadata = manager_requirements("pip-venv", distributions=[distribution])
+    metadata["system"].update(system="Other", machine="ARM64")
+    metadata["python"]["package_indexes"] = ["https://host/simple"]
+
+    with pytest.raises(InterruptedError):
+        install_requirements(
+            parse_requirements(metadata),
+            env_name="test",
+            env_root=tmp_path,
+            confirm=_refuse,
+        )
+
+    assert "were generated on Other aarch64" in caplog.text
+    assert "The package index 'https://host/simple'" in caplog.text
 
 
 def _refuse(_: str) -> None:

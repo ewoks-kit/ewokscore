@@ -39,6 +39,14 @@ class PythonInfo(BaseModel):
         ),
         examples=[{"ewoks": "7.0.0", "ewoksorange": "6.0.0"}],
     )
+    package_indexes: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Package indexes in the pip configuration, other than PyPI. They are not "
+            "used to install the distributions, unless the user configures them."
+        ),
+        examples=[["https://host/simple"]],
+    )
     distributions: List["Distribution"] = Field(
         default_factory=list,
         description=(
@@ -140,6 +148,13 @@ class Distribution(BaseModel):
     archive: Optional[ArchiveInfo] = Field(
         default=None,
         description="Set when the distribution was installed from an archive.",
+    )
+    conda: Optional[ArchiveInfo] = Field(
+        default=None,
+        description=(
+            "Set when the distribution was installed by a conda package. The URL has the "
+            "conda channel, the platform, and the name and build of the package."
+        ),
     )
     installer: Optional[str] = Field(
         default=None,
