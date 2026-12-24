@@ -1,30 +1,107 @@
+"""Commands of poetry."""
+
 import os
 import sys
 from pathlib import Path
 from typing import Dict
+from typing import Mapping
 from typing import Optional
-from typing import Sequence
 from typing import Union
 
-from . import process
+from . import _process
+from ._process import Command
 
 PYPROJECT_FILENAME = "pyproject.toml"
 
 
-def project_python(
-    location: Union[str, Path], command: Sequence[str] = ("poetry",)
-) -> Optional[Path]:
+def version(command: Command) -> Optional[str]:
+    """Returns None when poetry is not available."""
+    # For example "Poetry (version 2.4.1)"
+    return _process.command_version(
+        *command, "--version", extra_env=python_env(sys.executable)
+    )
+
+
+def create_environment(
+    command: Command, project: Path, python: Path, in_project: bool
+) -> None:
+    """Create an environment for the project.
+
+    :param python: the python interpreter to create the environment with.
+    :param in_project: see `python_env`.
+    :raises RuntimeError: command failed
+    """
+    _process.check_call(
+        *command,
+        "-C",
+        project,
+        "env",
+        "use",
+        python,
+        extra_env=python_env(sys.executable, in_project=in_project),
+    )
+
+
+def creates_environments(command: Command, project: Path) -> bool:
+    """Value of `virtualenvs.create` in the poetry configuration.
+
+    :raises RuntimeError: command failed
+    """
+    output = _process.check_output(
+        *command, "-C", project, "config", "virtualenvs.create"
+    )
+    return output.strip() != "false"
+
+
+def lock(command: Command, project: Path) -> None:
+    """
+    :raises RuntimeError: the dependencies cannot be resolved
+    """
+    _process.check_call(
+        *command, "-C", project, "lock", extra_env=python_env(sys.executable)
+    )
+
+
+def install(
+    command: Command, project: Path, extra_env: Mapping[str, Optional[str]]
+) -> None:
+    """Install the lock file of the project.
+
+    :param extra_env: see `python_env`.
+    :raises RuntimeError: command failed
+    """
+    _process.check_call(
+        *command, "-C", project, "install", "--no-root", extra_env=extra_env
+    )
+
+
+def add(
+    command: Command,
+    project: Path,
+    *specifiers: str,
+    extra_env: Mapping[str, Optional[str]],
+) -> None:
+    """Add dependencies to the project and install them.
+
+    :param extra_env: see `python_env`.
+    :raises RuntimeError: command failed
+    """
+    _process.check_call(
+        *command, "-C", project, "add", *specifiers, extra_env=extra_env
+    )
+
+
+def project_python(command: Command, location: Union[str, Path]) -> Optional[Path]:
     """Python interpreter of the environment that poetry created for this project.
 
     :param location: directory of a poetry project.
-    :param command: poetry command to run, for example ``("poetry",)``.
     :return: the python interpreter of the environment, or None when the location
              is not a poetry project with an environment.
     """
     if not (Path(location) / PYPROJECT_FILENAME).is_file():
         return None
     try:
-        python = process.check_output(
+        python = _process.check_output(
             *command,
             "-C",
             location,

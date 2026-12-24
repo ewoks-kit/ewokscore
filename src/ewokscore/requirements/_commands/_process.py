@@ -1,13 +1,33 @@
 import logging
 import os
+import re
 import subprocess
 from pathlib import Path
 from typing import Dict
 from typing import Mapping
 from typing import Optional
+from typing import Tuple
 from typing import Union
 
 logger = logging.getLogger(__name__)
+
+Command = Tuple[str, ...]
+"""Command that runs a tool, for example `("poetry",)`."""
+
+
+def command_version(
+    *args: Union[str, Path], extra_env: Optional[Mapping[str, Optional[str]]] = None
+) -> Optional[str]:
+    """First version number in the output of a command. Returns None when the command
+    is not available."""
+    try:
+        output = check_output(*args, extra_env=extra_env)
+    except RuntimeError:
+        return None
+    match = re.search(r"(\d+\.\d+(?:\.\d+)*)", output)
+    if not match:
+        return None
+    return match.group(1)
 
 
 def check_output(

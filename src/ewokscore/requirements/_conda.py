@@ -1,8 +1,6 @@
-import json
 import logging
 import os
 import platform
-import re
 import shutil
 import sys
 from pathlib import Path
@@ -16,6 +14,7 @@ from typing import Tuple
 
 from pydantic import Field
 
+from ._commands import conda
 from ._utils import conda_channel
 from ._utils import pip_config
 from ._utils import requirements_txt
@@ -66,15 +65,7 @@ class CondaManager(BaseManager):
 
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
-        try:
-            output = self._check_output("--version")
-        except RuntimeError:
-            return None
-        # For example "conda 25.11.1" or "2.4.0" for mamba
-        match = re.search(r"(\d+\.\d+(?:\.\d+)*)", output)
-        if not match:
-            return None
-        return match.group(1)
+        return conda.version(self._cmd_args)
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
@@ -89,11 +80,8 @@ class CondaManager(BaseManager):
         if not python_version:
             python_version = platform.python_version()
         # 'pip' is needed for the pip section of a conda environment file
-        self._check_call(
-            "create",
-            "--yes",
-            "--quiet",
-            "--prefix",
+        conda.create(
+            self._cmd_args,
             location,
             f"python={conda_channel.python_specifier(python_version)}",
             "pip",
@@ -105,12 +93,8 @@ class CondaManager(BaseManager):
         creates environments so they can be activated by name.
         """
         try:
-            # 'conda config --show envs_dirs' is not supported by mamba
-            info = json.loads(self._check_output("info", "--json"))
-            # 'envs_dirs' for conda, 'envs directories' for mamba and micromamba
-            directories = info.get("envs_dirs") or info.get("envs directories")
-            return Path(directories[0])
-        except (RuntimeError, ValueError, LookupError, TypeError) as ex:
+            return conda.environment_directories(self._cmd_args)[0]
+        except RuntimeError as ex:
             logger.warning("Cannot determine where conda creates environments (%s)", ex)
             return super().environments_root()
 
@@ -123,7 +107,7 @@ class CondaManager(BaseManager):
                 "be reproduced from the installed python distributions."
             )
             return dict()
-        output = self._check_output("env", "export", "--prefix", sys.prefix)
+        output = conda.export_environment(self._cmd_args, sys.prefix)
         return {_ENVIRONMENT_FILENAME: _without_environment_location(output)}
 
     def _files_from_distributions(
@@ -144,13 +128,9 @@ class CondaManager(BaseManager):
             # No pip yet: the environment file installs it
             pip_env = {"PIP_USER": "0"}
         with temporary_files(files) as directory:
-            self._check_call(
-                "env",
-                "update",
-                "--quiet",
-                "--prefix",
+            conda.update_environment(
+                self._cmd_args,
                 environment.location,
-                "--file",
                 directory / _ENVIRONMENT_FILENAME,
                 extra_env=pip_env,
             )

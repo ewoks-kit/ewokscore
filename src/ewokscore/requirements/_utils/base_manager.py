@@ -18,7 +18,6 @@ from pydantic import Field
 from pydantic import model_serializer
 
 from ..environment import Environment
-from . import process
 from .metadata import models
 from .metadata.from_python import current_requirements
 
@@ -414,17 +413,3 @@ class BaseManager:
         :raises RuntimeError: installation failed
         """
         pass
-
-    def _check_output(
-        self,
-        *arguments: Union[str, Path],
-        extra_env: Optional[Mapping[str, Optional[str]]] = None,
-    ) -> str:
-        return process.check_output(*self._cmd_args, *arguments, extra_env=extra_env)
-
-    def _check_call(
-        self,
-        *arguments: Union[str, Path],
-        extra_env: Optional[Mapping[str, Optional[str]]] = None,
-    ) -> None:
-        process.check_call(*self._cmd_args, *arguments, extra_env=extra_env)

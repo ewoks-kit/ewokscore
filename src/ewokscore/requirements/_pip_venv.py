@@ -1,4 +1,3 @@
-import re
 import sys
 from pathlib import Path
 from typing import Dict
@@ -10,8 +9,9 @@ from typing import Sequence
 
 from pydantic import Field
 
+from ._commands import interpreter
+from ._commands import pip
 from ._utils import pip_config
-from ._utils import process
 from ._utils import requirements_txt
 from ._utils.base_manager import BaseManager
 from ._utils.base_manager import BaseManagerInfo
@@ -19,7 +19,6 @@ from ._utils.base_manager import BaseRequirements
 from ._utils.files import temporary_files
 from ._utils.metadata import models
 from .environment import Environment
-from .environment import create_venv
 
 _CONSTRAINTS_FILENAME = "constraints.txt"
 
@@ -59,15 +58,7 @@ class PipVenvManager(BaseManager):
 
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
-        try:
-            output = self._check_output("-m", "pip", "--version")
-        except RuntimeError:
-            return None
-        # For example "pip 24.0 from /usr/lib/python3/dist-packages/pip (python 3.12)"
-        match = re.match(r"pip (\S+)", output)
-        if not match:
-            return None
-        return match.group(1)
+        return pip.version(self._cmd_args[0])
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
@@ -85,13 +76,13 @@ class PipVenvManager(BaseManager):
         :raises RuntimeError: creation failed
         """
         environment = self.environment(location)
-        create_venv(self._cmd_args[0], environment.prefix)
+        interpreter.create_venv(self._cmd_args[0], environment.prefix)
         return environment
 
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
-        freeze = process.check_output(sys.executable, "-m", "pip", "freeze")
+        freeze = pip.freeze(sys.executable)
         return {requirements_txt.REQUIREMENTS_FILENAME: freeze}
 
     def _files_from_distributions(
@@ -146,11 +137,8 @@ class PipVenvManager(BaseManager):
             options = ["-r", directory / requirements_txt.REQUIREMENTS_FILENAME]
             if constraints:
                 options += ["--constraint", directory / _CONSTRAINTS_FILENAME]
-            process.check_call(
+            pip.install(
                 environment.python,
-                "-m",
-                "pip",
-                "install",
                 "--no-cache-dir",
                 *options,
                 extra_env=pip_config.install_env(environment.python),

@@ -9,8 +9,8 @@ from typing import Optional
 from typing import Tuple
 from typing import Union
 
-from ._utils import poetry_project
-from ._utils import process
+from ._commands import interpreter
+from ._commands import poetry
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +98,7 @@ class Environment:
                 f"{env_message}\nRerun with the path of one of them in --env, {example}"
             )
 
-        python = poetry_project.project_python(location)
+        python = poetry.project_python(("poetry",), location)
         if python is not None:
             return cls(location=Path(os.path.abspath(location)), python=python)
 
@@ -127,7 +127,7 @@ class Environment:
         """
         :raises RuntimeError: environment has no python interpreter
         """
-        return interpreter_version(self.python)
+        return interpreter.version(self.python)
 
     def distribution_version(self, name: str) -> Optional[str]:
         """Returns None when the distribution is not installed.
@@ -153,7 +153,7 @@ class Environment:
         return json.loads(self._python_output(code))
 
     def _python_output(self, code: str) -> str:
-        return process.check_output(self.python, "-c", code).strip()
+        return interpreter.run_code(self.python, code)
 
 
 def _pixi_environments(location: Union[str, Path]) -> Dict[str, Environment]:
@@ -189,22 +189,3 @@ def _interpreters() -> Tuple[Path, ...]:
     if sys.platform == "win32":
         return (Path("Scripts", "python.exe"), Path("python.exe"))
     return (Path("bin", "python"),)
-
-
-def interpreter_version(python: Union[str, Path]) -> str:
-    """Version of a python interpreter.
-
-    :raises RuntimeError: not a python interpreter
-    """
-    return process.check_output(
-        python, "-c", "import platform; print(platform.python_version())"
-    ).strip()
-
-
-def create_venv(base_python: Union[str, Path], prefix: Path) -> None:
-    """Create a virtual environment with the `venv` module. It has the python
-    version of the base interpreter.
-
-    :raises RuntimeError: creation failed
-    """
-    process.check_call(base_python, "-m", "venv", prefix)

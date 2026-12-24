@@ -2,7 +2,6 @@ import json
 import logging
 import os
 import platform
-import re
 import shutil
 import sys
 from contextlib import contextmanager
@@ -19,7 +18,7 @@ from typing import Union
 
 from pydantic import Field
 
-from ._utils import poetry_project
+from ._commands import poetry
 from ._utils import requirements_txt
 from ._utils import toml_dependencies
 from ._utils.base_manager import BaseManager
@@ -83,17 +82,9 @@ class PoetryManager(BaseManager):
 
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
-        try:
-            output = self._check_output(
-                "--version", extra_env=poetry_project.python_env(sys.executable)
-            )
-        except RuntimeError:
+        version = poetry.version(self._cmd_args)
+        if version is None:
             return None
-        # For example "Poetry (version 2.4.1)"
-        match = re.search(r"(\d+\.\d+(?:\.\d+)*)", output)
-        if not match:
-            return None
-        version = match.group(1)
         if _version_tuple(version) < _MINIMUM_VERSION:
             # Older versions have no project without a package to build
             logger.warning(
@@ -132,23 +123,17 @@ class PoetryManager(BaseManager):
     ) -> Environment:
         # The project that poetry attaches the environment to. Its python version
         # is not constrained yet: the requirements provide it when they are installed.
-        write_files(location, {poetry_project.PYPROJECT_FILENAME: _pyproject([], "")})
+        write_files(location, {poetry.PYPROJECT_FILENAME: _pyproject([], "")})
         self._warn_create_override(location, create=True)
-        self._check_call(
-            "-C",
-            location,
-            "env",
-            "use",
-            _base_python(python_version),
-            extra_env=poetry_project.python_env(sys.executable, in_project=in_project),
+        poetry.create_environment(
+            self._cmd_args, location, _base_python(python_version), in_project
         )
         return self.environment(location)
 
     def _warn_create_override(self, project: Path, create: bool) -> None:
         """Warn when the poetry configuration differs from the `virtualenvs.create`
         value that ewoks uses."""
-        output = self._check_output("-C", project, "config", "virtualenvs.create")
-        if (output.strip() != "false") == create:
+        if poetry.creates_environments(self._cmd_args, project) == create:
             return
         if create:
             logger.warning(
@@ -168,7 +153,7 @@ class PoetryManager(BaseManager):
         environment = super().environment(location)
         if environment.exists():
             return environment
-        python = poetry_project.project_python(location, self._cmd_args)
+        python = poetry.project_python(self._cmd_args, location)
         if python is None:
             return environment
         return Environment(location=environment.location, python=python)
@@ -177,7 +162,7 @@ class PoetryManager(BaseManager):
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
         project = Path(sys.prefix).parent
-        files = read_files(project, poetry_project.PYPROJECT_FILENAME, _LOCK_FILENAME)
+        files = read_files(project, poetry.PYPROJECT_FILENAME, _LOCK_FILENAME)
         if len(files) == 2:
             return files
         # No poetry project: no files
@@ -192,15 +177,10 @@ class PoetryManager(BaseManager):
         pyproject = _pyproject(
             requirements_txt.manifest_requirements(distributions), python_version
         )
-        files = {poetry_project.PYPROJECT_FILENAME: pyproject}
+        files = {poetry.PYPROJECT_FILENAME: pyproject}
 
         with temporary_files(files) as directory:
-            self._check_call(
-                "-C",
-                directory,
-                "lock",
-                extra_env=poetry_project.python_env(sys.executable),
-            )
+            poetry.lock(self._cmd_args, directory)
             lock = read_files(directory, _LOCK_FILENAME)
 
         return {**files, **lock}
@@ -211,13 +191,7 @@ class PoetryManager(BaseManager):
         if not _is_current(environment):
             write_files(environment.location, files)
         with self._project(environment, files) as directory:
-            self._check_call(
-                "-C",
-                directory,
-                "install",
-                "--no-root",
-                extra_env=_environment_env(environment),
-            )
+            poetry.install(self._cmd_args, directory, _environment_env(environment))
 
     def _add_distributions(
         self,
@@ -230,10 +204,9 @@ class PoetryManager(BaseManager):
             files = self._requirements_files(requirements, environment)
         # Versions can change when the project does not pin them
         with self._project(environment, files) as directory:
-            self._check_call(
-                "-C",
+            poetry.add(
+                self._cmd_args,
                 directory,
-                "add",
                 *specifiers,
                 extra_env=_environment_env(environment),
             )
@@ -302,7 +275,7 @@ def _is_current(environment: Environment) -> bool:
 def _environment_env(environment: Environment) -> Dict[str, Optional[str]]:
     """Variables for poetry commands on the project of this environment."""
     in_project = environment.prefix == environment.location / ".venv"
-    return poetry_project.python_env(
+    return poetry.python_env(
         environment.python, in_project=in_project, in_place=_is_current(environment)
     )
 
