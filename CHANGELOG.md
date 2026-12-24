@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `ewokscore.requirements`: credentials in the URL of a distribution are not saved.
+- `ewokscore.requirements`: keep the subdirectory of a distribution installed from a git repository or an archive.
 - `ewokscore.requirements`: save the git information of a distribution installed from a path with special characters.
 - `ewokscore.requirements`: skip installed distributions with incomplete metadata.
 - `ewokscore.requirements`: warn when a distribution was installed from a source that is not available elsewhere.

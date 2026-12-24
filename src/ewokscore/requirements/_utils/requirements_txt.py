@@ -30,6 +30,8 @@ REQUIREMENTS_FILENAME = "requirements.txt"
 
 _GIT_URL_PREFIX = "git+"
 
+_SUBDIRECTORY = "subdirectory="
+
 _URL_HASH_ALGORITHMS = ("sha512", "sha384", "sha256", "sha224", "sha1", "md5")
 """Hash algorithms accepted in the fragment of a direct reference URL, strongest
 first."""
@@ -104,18 +106,29 @@ def distribution_from_requirement(requirement: str) -> Optional[models.Distribut
         return models.Distribution(name=parsed.name, version=version)
 
     if parsed.url.startswith(_GIT_URL_PREFIX):
-        url, separator, commit = parsed.url[len(_GIT_URL_PREFIX) :].rpartition("@")
+        git_url, _, fragment = parsed.url[len(_GIT_URL_PREFIX) :].partition("#")
+        url, separator, commit = git_url.rpartition("@")
         if separator and commit and "/" not in commit:
             return models.Distribution(
                 name=parsed.name,
                 version=version,
-                git=models.GitInfo(commit=commit, remote=url),
+                git=models.GitInfo(
+                    commit=commit, remote=url, subdirectory=_subdirectory(fragment)
+                ),
             )
 
     # A URL without git revision is kept as it is
     return models.Distribution(
         name=parsed.name, version=version, archive=_archive_from_url(parsed.url)
     )
+
+
+def _subdirectory(fragment: str) -> Optional[str]:
+    """Directory of the python project from the fragment of a direct reference URL."""
+    for part in fragment.split("&"):
+        if part.startswith(_SUBDIRECTORY):
+            return part[len(_SUBDIRECTORY) :] or None
+    return None
 
 
 def _archive_url(archive: models.ArchiveInfo) -> str:
@@ -126,7 +139,8 @@ def _archive_url(archive: models.ArchiveInfo) -> str:
     for algorithm in _URL_HASH_ALGORITHMS:
         value = archive.hashes.get(algorithm)
         if value:
-            return f"{archive.url}#{algorithm}={value}"
+            separator = "&" if "#" in archive.url else "#"
+            return f"{archive.url}{separator}{algorithm}={value}"
     return archive.url
 
 
@@ -183,6 +197,8 @@ def _distribution_requirements(dist: models.Distribution) -> List[str]:
     if dist.git.remote:
         url = _normalize_git_url(dist.git.remote)
         git_req = f"{dist.name} @ {url}@{dist.git.commit}"
+        if dist.git.subdirectory:
+            git_req = f"{git_req}#{_SUBDIRECTORY}{dist.git.subdirectory}"
     else:
         git_req = pypi_req
         lines.append(f"{comment} has no remote repository")
@@ -310,6 +326,9 @@ def _normalize_vcs_url(requirement: str) -> Tuple[str, str]:
 
     egg_name = egg_names[0]
     base_url = _remove_url_fragment(parsed)
+    subdirectory = _subdirectory(parsed.fragment)
+    if subdirectory:
+        base_url = f"{base_url}#{_SUBDIRECTORY}{subdirectory}"
     new_requirement = f"{egg_name} @ {base_url}"
     warning = f"Normalize VCS requirement '{requirement}' to '{new_requirement}'"
     return new_requirement, warning

@@ -21,6 +21,11 @@ def git_info_from_path(path: Path) -> Optional[models.GitInfo]:
     except Exception:
         uncommitted_changes = False
 
+    try:
+        subdirectory = _git(["rev-parse", "--show-prefix"], path).rstrip("/") or None
+    except Exception:
+        subdirectory = None
+
     remote_name = _find_remote_for_commit(path, commit)
     if remote_name:
         try:
@@ -35,6 +40,7 @@ def git_info_from_path(path: Path) -> Optional[models.GitInfo]:
     return models.GitInfo(
         commit=commit,
         remote=public_url,
+        subdirectory=subdirectory,
         uncommitted_changes=uncommitted_changes,
         credentials_removed=public_url != remote_url,
     )
