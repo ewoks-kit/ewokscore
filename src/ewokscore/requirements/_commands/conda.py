@@ -43,6 +43,20 @@ def environment_directories(command: Command) -> List[Path]:
     return [Path(directory) for directory in directories]
 
 
+def new_environment_prefix(command: Command, name: str) -> Path:
+    """Prefix that conda chooses for a new environment with this name.
+
+    :raises RuntimeError: prefix unknown, for example when the environment exists
+    """
+    output = _process.check_output(
+        *command, "create", "--yes", "--dry-run", "--json", "--name", name
+    )
+    try:
+        return Path(json.loads(output)["prefix"])
+    except (ValueError, LookupError, TypeError) as ex:
+        raise RuntimeError("No prefix in the output of 'conda create'") from ex
+
+
 def export_environment(command: Command, prefix: str) -> str:
     """Content of an `environment.yml` file that describes the environment.
 

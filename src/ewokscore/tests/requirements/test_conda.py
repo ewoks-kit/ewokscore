@@ -1,5 +1,7 @@
 """Tests specific to the conda package manager."""
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -62,23 +64,34 @@ def test_is_active_conda_prefix(monkeypatch, tmp_path):
     assert CondaManager().is_active()
 
 
-def test_environments_root():
-    """Named environments are created where conda creates them itself."""
-    manager = CondaManager()
+@pytest.mark.parametrize("command", ["conda", "mamba"])
+def test_named_environment_location(command, monkeypatch, tmp_path):
+    """The location is the one that conda uses for a named environment."""
+    manager = CondaManager(command)
     if manager.version() is None:
-        pytest.skip("conda is not installed")
+        pytest.skip(f"{command} is not installed")
+    if sys.platform == "win32":
+        pytest.skip("a directory cannot be made read-only with chmod")
+    directories = [tmp_path / name for name in ("read-only", "envs1", "envs2")]
+    for directory in directories:
+        directory.mkdir()
+    directories[0].chmod(0o555)
+    monkeypatch.setenv("CONDA_ENVS_DIRS", os.pathsep.join(map(str, directories)))
 
-    root = manager.environments_root()
+    location = manager.environment_location("test")
+    subprocess.check_call(  # noqa: S603 - Internal manager call
+        [command, "create", "--yes", "--quiet", "--name", "test"]
+    )
 
-    assert root.is_absolute()
-    assert root != Path.cwd()
+    assert (location / "conda-meta").is_dir()
+    assert manager.environment_location("test") == location
 
 
-def test_environments_root_not_available(caplog):
-    """Named environments when conda cannot provide its environment directory."""
+def test_named_environment_location_not_available(caplog):
+    """Named environments when conda cannot provide their location."""
     manager = CondaManager("conda-does-not-exist")
 
-    assert manager.environments_root() == Path.cwd()
+    assert manager.environment_location("test") == Path.cwd() / "test"
 
     assert "Cannot determine where conda creates environments" in caplog.text
 

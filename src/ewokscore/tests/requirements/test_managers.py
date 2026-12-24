@@ -432,7 +432,6 @@ def test_environment_location(manager, tmp_path):
     default = manager.environment_location("myenv")
     assert default.is_absolute()
     assert default.name == "myenv"
-    assert default.parent == manager.environments_root().expanduser()
 
     in_root = manager.environment_location("myenv", tmp_path)
     assert in_root == tmp_path / "myenv"
