@@ -6,6 +6,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 from typing import Dict
+from typing import Optional
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
@@ -22,7 +23,9 @@ def current_requirements() -> Dict[str, Any]:
     Return installed python distributions.
     """
     distributions = [
-        _distribution_from_metadata(dist) for dist in metadata.distributions()
+        distribution
+        for distribution in map(_distribution_from_metadata, metadata.distributions())
+        if distribution is not None
     ]
     return dict(
         system=_system_metadata(),
@@ -52,9 +55,14 @@ def _python_metadata() -> Dict[str, Any]:
 
 def _distribution_from_metadata(
     dist: metadata.Distribution,
-) -> models.Distribution:
-    name = dist.metadata["Name"]
-    version = dist.version
+) -> Optional[models.Distribution]:
+    """Returns None when the metadata of the distribution is incomplete, for example
+    when its removal failed."""
+    name = dist.metadata["Name"] if dist.metadata else None
+    version = dist.version if name else None
+    if not name or not version:
+        logger.warning("Skip an installed distribution without name or version")
+        return None
 
     try:
         installer = dist.read_text("INSTALLER") or ""
@@ -126,12 +134,25 @@ def _distribution_from_metadata(
             git_info.remote if git_info else url,
         )
 
+    can_install_elsewhere = archive_info or (git_info and git_info.remote)
+    # Conda saves the path in which it built the package
+    local_source = bool(url) and not can_install_elsewhere and installer != "conda"
+    if local_source:
+        logger.warning(
+            "%s %s was installed from '%s': it may not be possible to install it "
+            "elsewhere",
+            name,
+            version,
+            url,
+        )
+
     return models.Distribution(
         name=name,
         version=version,
         git=git_info,
         archive=archive_info,
         installer=installer,
+        local_source=local_source,
     )
 
 

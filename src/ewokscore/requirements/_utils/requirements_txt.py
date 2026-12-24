@@ -44,13 +44,11 @@ def distributions_requirements(
     distributions: Sequence[models.Distribution],
 ) -> List[str]:
     """Requirements in `requirements.txt` format for a list of distributions."""
-    requirements = []
-    warnings = []
-    for dist in distributions:
-        dist_requirements, dist_warnings = _distribution_requirements(dist)
-        requirements.extend(dist_requirements)
-        warnings.extend(dist_warnings)
-    return _log(requirements, warnings)
+    return [
+        requirement
+        for dist in distributions
+        for requirement in _distribution_requirements(dist)
+    ]
 
 
 def manifest_requirements(
@@ -161,51 +159,39 @@ def _log(requirements: List[str], warnings: List[str]) -> List[str]:
     return requirements
 
 
-def _distribution_requirements(
-    dist: models.Distribution,
-) -> Tuple[List[str], List[str]]:
+def _distribution_requirements(dist: models.Distribution) -> List[str]:
     """
-    Return the requirements corresponding to the distribution with associated
-    warnings regarding reproducibility.
+    Return the requirements corresponding to the distribution, with comments
+    regarding reproducibility.
     """
-    lines = []
-    warnings = []
-
     if dist.version:
         pypi_req = f"{dist.name}=={dist.version}"
     else:
         pypi_req = dist.name
 
     if dist.archive:
-        lines.append(f"{dist.name} @ {_archive_url(dist.archive)}")
-        return lines, warnings
+        return [f"{dist.name} @ {_archive_url(dist.archive)}"]
 
-    if dist.git:
-        warning_fmt = "Non-reproducible Ewoks workflow requirement: {}@{} {}"
+    if not dist.git:
+        return [pypi_req]
 
-        if dist.git.remote:
-            url = _normalize_git_url(dist.git.remote)
-            git_req = f"{dist.name} @ {url}@{dist.git.commit}"
-        else:
-            git_req = pypi_req
-            warning = warning_fmt.format(
-                dist.name, dist.git.commit, "has no remote repository"
-            )
-            warnings.append(warning)
-            lines.append(f"# {warning}")
+    lines = []
+    comment = (
+        f"# Non-reproducible Ewoks workflow requirement: {dist.name}@{dist.git.commit}"
+    )
 
-        if dist.git.uncommitted_changes:
-            warning = warning_fmt.format(
-                dist.name, dist.git.commit, "has uncommited changes"
-            )
-            warnings.append(warning)
-            lines.append(f"# {warning}")
+    if dist.git.remote:
+        url = _normalize_git_url(dist.git.remote)
+        git_req = f"{dist.name} @ {url}@{dist.git.commit}"
+    else:
+        git_req = pypi_req
+        lines.append(f"{comment} has no remote repository")
 
-        lines.append(git_req)
-        return lines, warnings
+    if dist.git.uncommitted_changes:
+        lines.append(f"{comment} has uncommited changes")
 
-    lines.append(pypi_req)
-    return lines, warnings
+    lines.append(git_req)
+    return lines
 
 
 def _normalize_git_url(url: str, preserve_ssh: bool = False) -> str:
