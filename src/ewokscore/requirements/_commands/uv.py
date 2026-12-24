@@ -33,6 +33,14 @@ def create_project_venv(command: Command, project: Path, python: str) -> None:
     _process.check_call(*command, "venv", "--python", python, "--project", project)
 
 
+def workspace_directory(command: Command) -> Path:
+    """Directory of the workspace that uv finds from the current directory.
+
+    :raises RuntimeError: not in a uv workspace, or uv before 0.10
+    """
+    return Path(_process.check_output(*command, "workspace", "dir").strip())
+
+
 def project_prefix(command: Command, project: Path) -> Path:
     """Prefix of the environment that `uv sync` uses for the project.
 

@@ -2,6 +2,7 @@
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -27,21 +28,21 @@ def test_workspace_environment(monkeypatch, tmp_path):
     assert PixiManager().is_active()
 
 
-def test_files_from_pixi_toml(monkeypatch, tmp_path):
-    """The files of the pixi workspace are reused. The pixi.toml takes precedence
-    over the pyproject.toml, like pixi itself."""
-    files = {"pixi.toml": "# manifest\n", "pixi.lock": "# lock\n"}
-    write_files(tmp_path, {**files, "pyproject.toml": "# project\n"})
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "default"))
+def _set_workspace(monkeypatch, tmp_path, manifest: Path, name: str) -> None:
+    """The current environment belongs to a pixi workspace. It is outside the workspace,
+    like with the pixi configuration `detached-environments`."""
+    content = {"manifest_path": str(manifest), "environment_name": name}
+    prefix = tmp_path / "cache" / name
+    write_files(prefix, {"conda-meta/pixi": json.dumps(content)})
+    monkeypatch.setattr(sys, "prefix", str(prefix))
 
-    assert PixiManager()._gather_files([], PYTHON_VERSION) == files
 
-
-def test_files_from_pyproject(monkeypatch, tmp_path):
-    """Without pixi.toml the pyproject.toml is the manifest of the workspace."""
-    files = {"pyproject.toml": "# project\n", "pixi.lock": "# lock\n"}
+@pytest.mark.parametrize("manifest", ["pixi.toml", "pyproject.toml"])
+def test_files_from_workspace(manifest, monkeypatch, tmp_path):
+    """The files of the pixi workspace are reused."""
+    files = {manifest: "# manifest\n", "pixi.lock": "# lock\n"}
     write_files(tmp_path, files)
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "default"))
+    _set_workspace(monkeypatch, tmp_path, tmp_path / manifest, "default")
 
     assert PixiManager()._gather_files([], PYTHON_VERSION) == files
 
@@ -49,7 +50,7 @@ def test_files_from_pyproject(monkeypatch, tmp_path):
 def test_files_from_lock_only(monkeypatch, tmp_path):
     """A lock file without manifest is not reused: no files are stored."""
     write_files(tmp_path, {"pixi.lock": "# lock\n"})
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "default"))
+    _set_workspace(monkeypatch, tmp_path, tmp_path / "pixi.toml", "default")
 
     assert PixiManager()._gather_files([], PYTHON_VERSION) == {}
 
@@ -61,17 +62,11 @@ def test_is_not_active(monkeypatch, tmp_path):
     assert not PixiManager().is_active()
 
 
-def test_pixi_environment_name_not_from_variable(monkeypatch, tmp_path):
+def test_pixi_environment_name(monkeypatch, tmp_path):
     """The name comes from the running python, not from an environment that pixi
     activated for another interpreter."""
     monkeypatch.setenv("PIXI_ENVIRONMENT_NAME", "other")
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "test"))
-    assert PixiManager()._gather_extra_fields() == {"pixi_environment_name": "test"}
-
-
-def test_pixi_environment_name_from_prefix(monkeypatch, tmp_path):
-    """The name comes from the environment prefix."""
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "test"))
+    _set_workspace(monkeypatch, tmp_path, tmp_path / "pixi.toml", "test")
     assert PixiManager()._gather_extra_fields() == {"pixi_environment_name": "test"}
 
 
@@ -86,7 +81,7 @@ def test_pixi_environment_name_default(monkeypatch, tmp_path):
 def test_gather_pixi_environment_name(monkeypatch, tmp_path):
     """The gathered requirements contain the name of the environment."""
     monkeypatch.setattr(PixiManager, "version", lambda self: "0.82.1")
-    monkeypatch.setattr(sys, "prefix", str(tmp_path / ".pixi" / "envs" / "test"))
+    _set_workspace(monkeypatch, tmp_path, tmp_path / "pixi.toml", "test")
     requirements = PixiManager().gather_requirements()
     assert requirements.manager.pixi_environment_name == "test"
 

@@ -9,6 +9,7 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
+from typing import Tuple
 from typing import Union
 
 from packaging.requirements import Requirement
@@ -154,26 +155,21 @@ class PixiManager(BaseManager):
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
-        prefix = Path(sys.prefix)
-        if _is_workspace_environment(prefix):
-            # A pixi environment looks like <workspace>/.pixi/envs/<name>
-            project = prefix.parents[2]
-            # pixi.toml takes precedence over pyproject.toml
-            project_files = (_MANIFEST_FILENAME, _PYPROJECT_FILENAME)
-            for project_file in project_files:
-                files = read_files(project, project_file, _LOCK_FILENAME)
-                if len(files) == 2:
-                    return files
+        workspace = _current_workspace()
+        if workspace is not None:
+            manifest = workspace[0]
+            files = read_files(manifest.parent, manifest.name, _LOCK_FILENAME)
+            if len(files) == 2:
+                return files
         # No pixi workspace: no files
         return super()._gather_files(distributions, python_version)
 
     def _gather_extra_fields(self) -> Dict[str, str]:
-        prefix = Path(sys.prefix)
-        if not _is_workspace_environment(prefix):
+        workspace = _current_workspace()
+        if workspace is None:
             # The manager model provides the default environment
             return dict()
-        # A pixi environment looks like <workspace>/.pixi/envs/<name>
-        return {"pixi_environment_name": prefix.name}
+        return {"pixi_environment_name": workspace[1]}
 
     def _files_from_distributions(
         self, distributions: Sequence[models.Distribution], python_version: str
@@ -254,6 +250,18 @@ def _workspace_environment(location: Union[str, Path], name: str) -> Environment
     else:
         python = prefix / "bin" / "python"
     return Environment(location=location, python=python)
+
+
+def _current_workspace() -> Optional[Tuple[Path, str]]:
+    """Manifest of the pixi workspace of the current environment, and the name of the
+    environment. Returns None when the current environment is not a pixi environment."""
+    # Pixi writes this file in each environment
+    filename = Path(sys.prefix, "conda-meta", "pixi")
+    try:
+        content = json.loads(filename.read_text(encoding="utf-8"))
+        return Path(content["manifest_path"]), content["environment_name"]
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _is_workspace_environment(prefix: Path) -> bool:
