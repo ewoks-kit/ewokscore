@@ -117,3 +117,12 @@ class Distribution(BaseModel):
         description="Tool that installed the distribution.",
         examples=["pip", "uv", "conda"],
     )
+    local_source: bool = Field(
+        default=False,
+        description=(
+            "The distribution was installed from a source that is not available "
+            "elsewhere, for example a local file. A distribution with the same name "
+            "and version in a package index can be different."
+        ),
+        examples=[False],
+    )

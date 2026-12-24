@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `ewokscore.requirements`: credentials in the URL of a distribution are not saved.
 - `ewokscore.requirements`: save the git information of a distribution installed from a path with special characters.
+- `ewokscore.requirements`: skip installed distributions with incomplete metadata.
+- `ewokscore.requirements`: warn when a distribution was installed from a source that is not available elsewhere.
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
 - The label of a node with the integer id `12` is `12`, not `1:2`.

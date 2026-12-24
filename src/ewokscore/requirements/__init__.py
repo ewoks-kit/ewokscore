@@ -333,21 +333,34 @@ def _assert_environment(location: Path) -> None:
 
 
 def _warn_about_sources(distributions: Sequence[Distribution]) -> None:
-    """Warn about distributions that may not be installable by this user."""
+    """Warn about distributions that may not be installable by this user, or that
+    can differ from the ones of the workflow."""
     for distribution in distributions:
+        name = f"{distribution.name} {distribution.version}"
         git, archive = distribution.git, distribution.archive
-        if git and git.credentials_removed:
-            url = git.remote
-        elif archive and archive.credentials_removed:
-            url = archive.url
-        else:
-            continue
-        logger.warning(
-            "%s was installed with credentials: access to '%s' may be needed to "
-            "install it",
-            distribution.name,
-            url,
-        )
+
+        if distribution.local_source or (git and not git.remote):
+            logger.warning(
+                "%s was installed from a local source: it may not be available, or a "
+                "different package may be installed",
+                name,
+            )
+
+        if git and git.uncommitted_changes:
+            logger.warning(
+                "%s was installed from a git repository with uncommitted changes: "
+                "they are not installed",
+                name,
+            )
+
+        source = git or archive
+        if source and source.credentials_removed:
+            logger.warning(
+                "%s was installed with credentials: access to '%s' may be needed to "
+                "install it",
+                name,
+                git.remote if git else archive.url,
+            )
 
 
 def _warn_about_python_mismatch(
