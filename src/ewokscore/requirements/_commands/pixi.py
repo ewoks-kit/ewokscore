@@ -62,6 +62,26 @@ def add_pypi(command: Command, workspace: Path, *specifiers: str) -> None:
     )
 
 
+def environment_prefixes(command: Command, workspace: Path) -> Dict[str, Path]:
+    """Prefix of each environment of the workspace. It may not exist yet.
+
+    :raises RuntimeError: prefixes unknown
+    """
+    output = _process.check_output(
+        *command,
+        "info",
+        "--json",
+        "--manifest-path",
+        workspace,
+        extra_env=_cache_dir_env(command),
+    )
+    try:
+        environments = json.loads(output)["environments_info"]
+        return {env["name"]: Path(env["prefix"]) for env in environments}
+    except (ValueError, LookupError, TypeError) as ex:
+        raise RuntimeError("Cannot determine the pixi environments") from ex
+
+
 def default_channels(command: Command) -> List[str]:
     """Channels in the pixi configuration.
 

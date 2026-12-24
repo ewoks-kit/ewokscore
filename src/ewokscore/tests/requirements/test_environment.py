@@ -7,6 +7,9 @@ import pytest
 
 from ...requirements import find_environment
 from ...requirements import install_requirements
+from ...requirements._pixi import PixiManager
+from ...requirements._pixi import _python
+from ...requirements._utils.files import write_files
 from ...requirements._utils.parse import parse_requirements
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_VERSION
@@ -51,15 +54,32 @@ def test_no_environment(tmp_path):
         (["test", "docs"], None),
     ],
 )
-def test_pixi_environments(names, expected, monkeypatch, tmp_path, caplog):
+@pytest.mark.skipif(PixiManager().version() is None, reason="pixi is not installed")
+def test_pixi_environments(names, expected, tmp_path, caplog):
     """A pixi workspace provides its only environment, or its default environment
-    with a warning when it has several.
+    with a warning when it has several. Pixi gives the environments of the
+    workspace.
     """
-    monkeypatch.setattr(sys, "platform", "linux")
+    features = "".join(f"[feature.{name}.dependencies]\n" for name in ("test", "docs"))
+    write_files(
+        tmp_path,
+        {
+            "pixi.toml": f"""[workspace]
+name = "workspace"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "win-64"]
+
+{features}
+[environments]
+test = ["test"]
+docs = ["docs"]
+"""
+        },
+    )
     envs = tmp_path / ".pixi" / "envs"
     for name in names:
-        python = envs / name / "bin" / "python"
-        python.parent.mkdir(parents=True)
+        python = _python(envs / name)
+        python.parent.mkdir(parents=True, exist_ok=True)
         python.touch()
 
     if expected is None:
@@ -68,6 +88,18 @@ def test_pixi_environments(names, expected, monkeypatch, tmp_path, caplog):
     else:
         assert find_environment(tmp_path).prefix == envs / expected
         assert ("Several pixi environments" in caplog.text) == (len(names) > 1)
+
+
+def test_pixi_environment_without_pixi(tmp_path):
+    """The environment in the workspace is found when pixi is not available."""
+    write_files(tmp_path, {"pixi.toml": ""})
+    python = _python(tmp_path / ".pixi" / "envs" / "default")
+    python.parent.mkdir(parents=True)
+    python.touch()
+
+    environment = PixiManager("pixi-does-not-exist").find_environment(tmp_path)
+
+    assert environment.python == python
 
 
 def _install_clean(env_root: Path) -> None:

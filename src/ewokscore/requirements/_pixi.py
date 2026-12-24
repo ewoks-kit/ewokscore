@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 _LOCK_FILENAME = "pixi.lock"
 _MANIFEST_FILENAME = "pixi.toml"
+_CONFIG_FILENAME = ".pixi/config.toml"
 _PYPROJECT_FILENAME = "pyproject.toml"
 _WORKSPACE_NAME = "ewoks-workflow-requirements"
 
@@ -93,12 +94,23 @@ class PixiManager(BaseManager):
     def create_environment(
         self, location: Path, python_version: Optional[str] = None
     ) -> Environment:
-        """Environment that pixi creates when it installs the workspace."""
+        """Environment that pixi creates inside the workspace when it installs the
+        workspace, also when the pixi configuration of the user keeps environments
+        outside the workspace (`detached-environments`)."""
+        # The configuration of the workspace has priority over the one of the user
+        write_files(location, {_CONFIG_FILENAME: "detached-environments = false\n"})
+        return self.environment(location)
+
+    def create_native_environment(
+        self, location: Path, python_version: Optional[str] = None
+    ) -> Environment:
+        """Environment that pixi creates when it installs the workspace. The pixi
+        configuration decides whether it is inside the workspace."""
         return self.environment(location)
 
     def environment(self, location: Union[str, Path]) -> Environment:
         """The default environment of the pixi workspace in `location`."""
-        return _workspace_environment(location, "default")
+        return self._workspace_environment(location, "default")
 
     def find_environment(self, location: Union[str, Path]) -> Optional[Environment]:
         """The only environment of the pixi workspace in `location`, or its default
@@ -137,9 +149,10 @@ class PixiManager(BaseManager):
 
     def find_environments(self, location: Union[str, Path]) -> List[Environment]:
         """All existing environments of the pixi workspace in `location`."""
+        location = Path(os.path.abspath(location))
         environments = [
-            _workspace_environment(location, prefix.name)
-            for prefix in sorted((Path(location) / ".pixi" / "envs").glob("*"))
+            Environment(location=location, python=_python(prefix))
+            for _, prefix in sorted(self._workspace_prefixes(location).items())
         ]
         return [environment for environment in environments if environment.exists()]
 
@@ -149,7 +162,38 @@ class PixiManager(BaseManager):
         if not isinstance(requirements, PixiRequirements):
             return environment
         name = requirements.manager.pixi_environment_name
-        return _workspace_environment(environment.location, name)
+        return self._workspace_environment(environment.location, name)
+
+    def installed_environment(self, environment: Environment) -> Environment:
+        """Pixi gives the prefix of an environment only when the workspace has its
+        manifest, which the installation writes."""
+        return self._workspace_environment(
+            environment.location, environment.prefix.name
+        )
+
+    def _workspace_environment(
+        self, location: Union[str, Path], name: str
+    ) -> Environment:
+        """Environment `name` of the pixi workspace in `location`. It may not exist
+        yet. Pixi gives the prefix, which is outside the workspace with
+        `detached-environments`. Without a workspace, the prefix is
+        `<location>/.pixi/envs/<name>`."""
+        location = Path(os.path.abspath(location))
+        prefix = self._workspace_prefixes(location).get(name)
+        if prefix is None:
+            prefix = location / ".pixi" / "envs" / name
+        return Environment(location=location, python=_python(prefix))
+
+    def _workspace_prefixes(self, location: Path) -> Dict[str, Path]:
+        """Prefix of each environment of the pixi workspace in `location`."""
+        manifests = (_MANIFEST_FILENAME, _PYPROJECT_FILENAME)
+        if any((location / manifest).is_file() for manifest in manifests):
+            try:
+                return pixi.environment_prefixes(self._cmd_args, location)
+            except RuntimeError:
+                # For example pixi is not on the `PATH`
+                pass
+        return {prefix.name: prefix for prefix in location.glob(".pixi/envs/*")}
 
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
@@ -241,19 +285,12 @@ python = {json.dumps(python)}
             return ["conda-forge"]
 
 
-def _workspace_environment(location: Union[str, Path], name: str) -> Environment:
-    """Return the environment at `<location>/.pixi/envs/<name>`.
-
-    The environment may not exist yet, so the python path is built instead of
-    searched for.
-    """
-    location = Path(os.path.abspath(location))
-    prefix = location / ".pixi" / "envs" / name
+def _python(prefix: Path) -> Path:
+    """Python interpreter of a conda environment. The environment may not exist yet,
+    so the path is built instead of searched for."""
     if sys.platform == "win32":
-        python = prefix / "python.exe"
-    else:
-        python = prefix / "bin" / "python"
-    return Environment(location=location, python=python)
+        return prefix / "python.exe"
+    return prefix / "bin" / "python"
 
 
 def _is_workspace_environment(prefix: Path) -> bool:
