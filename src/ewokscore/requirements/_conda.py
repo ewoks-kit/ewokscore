@@ -126,7 +126,7 @@ class CondaManager(BaseManager):
             pip_env = pip_config.install_env(environment.python)
         except RuntimeError:
             # No pip yet: the environment file installs it
-            pip_env = {"PIP_USER": "0"}
+            pip_env = pip_config.ISOLATED_ENV
         with temporary_files(files) as directory:
             conda.update_environment(
                 self._cmd_args,

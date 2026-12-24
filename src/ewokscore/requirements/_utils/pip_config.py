@@ -7,6 +7,14 @@ from typing import Union
 
 from .._commands import pip
 
+ISOLATED_ENV: Dict[str, Optional[str]] = {
+    "PIP_USER": "0",
+    "PYTHONNOUSERSITE": "1",
+    "PYTHONPATH": None,
+}
+"""Variables for `pip install` so that pip ignores distributions outside the
+environment. Otherwise it does not install a distribution that it finds there."""
+
 _LOCATION_OPTIONS = ("target", "prefix", "root", "user")
 
 
@@ -33,7 +41,7 @@ def install_env(python: Union[str, Path]) -> Dict[str, Optional[str]]:
             extra_env[_variable(name)] = value
     for name in _LOCATION_OPTIONS:
         extra_env[_variable(name)] = None
-    extra_env["PIP_USER"] = "0"
+    extra_env.update(ISOLATED_ENV)
     return extra_env
 
 

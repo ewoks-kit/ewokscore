@@ -6,12 +6,14 @@ from typing import Union
 from . import _process
 
 
-def run_code(python: Union[str, Path], code: str) -> str:
+def run_code(python: Union[str, Path], code: str, isolated: bool = False) -> str:
     """Output of the code, without leading and trailing whitespace.
 
+    :param isolated: ignore `PYTHONPATH`, the user site and the current directory.
     :raises RuntimeError: command failed
     """
-    return _process.check_output(python, "-c", code).strip()
+    options = ["-I"] if isolated else []
+    return _process.check_output(python, *options, "-c", code).strip()
 
 
 def version(python: Union[str, Path]) -> str:

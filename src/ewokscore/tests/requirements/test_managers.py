@@ -1,5 +1,7 @@
 """Tests that apply to all package managers."""
 
+import os
+import sysconfig
 from pathlib import Path
 from typing import Iterator
 
@@ -16,6 +18,7 @@ from ...requirements._utils import detect
 from ...requirements._utils._supported import get_supported_managers
 from ...requirements._utils.detect import get_in_place_installer
 from ...requirements._utils.detect import get_manager
+from ...requirements._utils.files import write_files
 from ...requirements._utils.metadata import models
 from ...requirements._utils.parse import parse_requirements
 from ...requirements.environment import EWOKS_ENVIRONMENTS_ROOT
@@ -479,6 +482,33 @@ def test_add_distributions(manager, manager_case, environment):
 
     assert environment.distribution_version("python-dateutil") == "2.9.0.post0"
     assert environment.distribution_version("six") == "1.16.0"
+
+
+def test_install_distributions_outside_environment(
+    manager, manager_case, environment, monkeypatch, tmp_path
+):
+    """Distributions that python finds outside the environment are installed."""
+    requirements = _pinned_requirements(manager_case, "six", "1.16.0")
+    user_base = tmp_path / "user"
+    user_site = sysconfig.get_path(
+        "purelib", f"{os.name}_user", vars={"userbase": str(user_base)}
+    )
+    for directory in (tmp_path / "path", Path(user_site)):
+        for name, version in (("six", "1.16.0"), ("zipp", "3.19.2")):
+            metadata = f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n"
+            write_files(
+                directory / f"{name}-{version}.dist-info", {"METADATA": metadata}
+            )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "path"))
+    monkeypatch.setenv("PYTHONUSERBASE", str(user_base))
+
+    manager.install_distributions(requirements, environment)
+    manager.ensure_distributions(requirements, environment, ["zipp==3.19.2"])
+
+    monkeypatch.delenv("PYTHONPATH")
+    monkeypatch.delenv("PYTHONUSERBASE")
+    assert environment.distribution_version("six") == "1.16.0"
+    assert environment.distribution_version("zipp") == "3.19.2"
 
 
 def test_add_distributions_conflict(manager, manager_case, environment):
