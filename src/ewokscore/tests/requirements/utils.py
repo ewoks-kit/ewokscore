@@ -21,6 +21,9 @@ is available on the machine."""
 PYTHON_MINOR_VERSION = ".".join(PYTHON_VERSION.split(".")[:2])
 """Major and minor version of `PYTHON_VERSION`."""
 
+ALLOW_INSECURE = sys.version_info < (3, 10)
+"""No pip version for these python versions is secure."""
+
 
 def _pinned(name: str, versions: Mapping[Tuple[int, int], str]) -> models.Distribution:
     """Distribution pinned to a version the running python supports. The versions

@@ -11,16 +11,13 @@ from pydantic import Field
 
 from ._commands import interpreter
 from ._commands import pip
-from ._utils import pip_config
 from ._utils import requirements_txt
+from ._utils import secure_pip
 from ._utils.base_manager import BaseManager
 from ._utils.base_manager import BaseManagerInfo
 from ._utils.base_manager import BaseRequirements
-from ._utils.files import temporary_files
 from ._utils.metadata import models
 from .environment import Environment
-
-_CONSTRAINTS_FILENAME = "constraints.txt"
 
 
 class PipVenvManagerInfo(BaseManagerInfo):
@@ -59,6 +56,11 @@ class PipVenvManager(BaseManager):
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
         return pip.version(self._cmd_args[0])
+
+    def pip_python_version(
+        self, requirements: BaseRequirements, native: bool, python_version: str
+    ) -> Optional[str]:
+        return interpreter.version(self._cmd_args[0])
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
@@ -129,17 +131,10 @@ class PipVenvManager(BaseManager):
         if not arguments:
             raise ValueError("No distributions provided to install")
 
-        files = {requirements_txt.REQUIREMENTS_FILENAME: "\n".join(arguments)}
-        if constraints:
-            files[_CONSTRAINTS_FILENAME] = "\n".join(constraints)
-
-        with temporary_files(files) as directory:
-            options = ["-r", directory / requirements_txt.REQUIREMENTS_FILENAME]
-            if constraints:
-                options += ["--constraint", directory / _CONSTRAINTS_FILENAME]
-            pip.install(
-                environment.python,
-                "--no-cache-dir",
-                *options,
-                extra_env=pip_config.install_env(environment.python),
-            )
+        secure_pip.install(
+            environment,
+            arguments,
+            "--no-cache-dir",
+            constraints=constraints,
+            allow_insecure=self.allow_insecure,
+        )

@@ -20,6 +20,7 @@ from ...requirements._utils.base_manager import BaseManager
 from ...requirements._utils.metadata import models
 from ...requirements._utils.requirements_txt import REQUIREMENTS_FILENAME
 from ...requirements._uv import UvManager
+from .utils import ALLOW_INSECURE
 
 
 class ManagerCase:
@@ -44,7 +45,9 @@ class ManagerCase:
         return tuple()
 
     def manager(self) -> BaseManager:
-        return self.MANAGER_CLS(*self.command())
+        manager = self.MANAGER_CLS(*self.command())
+        manager.allow_insecure = ALLOW_INSECURE
+        return manager
 
     def cli_command(self) -> str:
         """Value for the `--package-manager-command` CLI argument."""

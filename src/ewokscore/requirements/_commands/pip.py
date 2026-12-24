@@ -7,6 +7,7 @@ from typing import Optional
 from typing import Union
 
 from . import _process
+from ._process import Command
 
 
 def version(python: Union[str, Path]) -> Optional[str]:
@@ -42,8 +43,13 @@ def install(
     python: Union[str, Path],
     *arguments: Union[str, Path],
     extra_env: Mapping[str, Optional[str]],
+    launcher: Command = (),
 ) -> None:
     """
+    :param launcher: command that runs pip in the activated environment, for example
+                     `conda run`.
     :raises RuntimeError: command failed
     """
-    _process.check_call(python, "-m", "pip", "install", *arguments, extra_env=extra_env)
+    _process.check_call(
+        *launcher, python, "-m", "pip", "install", *arguments, extra_env=extra_env
+    )

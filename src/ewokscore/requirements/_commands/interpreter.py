@@ -6,12 +6,12 @@ from typing import Union
 from . import _process
 
 
-def run_code(python: Union[str, Path], code: str) -> str:
+def run_code(python: Union[str, Path], code: str, *arguments: str) -> str:
     """Output of the code, without leading and trailing whitespace.
 
     :raises RuntimeError: command failed
     """
-    return _process.check_output(python, "-c", code).strip()
+    return _process.check_output(python, "-c", code, *arguments).strip()
 
 
 def version(python: Union[str, Path]) -> str:

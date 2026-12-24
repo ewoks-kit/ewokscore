@@ -21,6 +21,7 @@ from ...requirements._utils.parse import parse_requirements
 from ...requirements.environment import EWOKS_ENVIRONMENTS_ROOT
 from ...requirements.environment import Environment
 from .managers import ManagerCase
+from .utils import ALLOW_INSECURE
 from .utils import DISTRIBUTIONS
 from .utils import PYTHON_MINOR_VERSION
 from .utils import PYTHON_VERSION
@@ -239,6 +240,7 @@ def test_install_files_failure(fast_manager_case, env_root, monkeypatch):
         manager_name=fast_manager_case.NAME,
         manager_command=fast_manager_case.command(),
         confirm=confirmations.append,
+        allow_insecure=ALLOW_INSECURE,
     )
 
     assert_installed(environment, DISTRIBUTIONS)
@@ -256,6 +258,7 @@ def test_install_existing_environment(manager_case, env_root):
         "env_root": env_root,
         "manager_name": manager_case.NAME,
         "manager_command": manager_case.command(),
+        "allow_insecure": ALLOW_INSECURE,
     }
     environment = install_requirements(requirements, **options)
     marker = environment.location / "marker.txt"
@@ -294,6 +297,7 @@ def test_install_with_pip_location_config(
         env_root=env_root,
         manager_name=manager_case.NAME,
         manager_command=manager_case.command(),
+        allow_insecure=ALLOW_INSECURE,
     )
 
     module = interpreter.run_code(environment.python, "import six; print(six.__file__)")
@@ -327,6 +331,7 @@ def test_install_existing_environment_other_python(
         env_root=env_root,
         manager_name=fast_manager_case.NAME,
         manager_command=fast_manager_case.command(),
+        allow_insecure=ALLOW_INSECURE,
     )
 
     assert (f"instead of Python {stored}:" in caplog.text) == other_python
@@ -350,6 +355,7 @@ def test_install_not_confirmed(fast_manager_case, env_root):
             manager_name=fast_manager_case.NAME,
             manager_command=fast_manager_case.command(),
             confirm=confirm,
+            allow_insecure=ALLOW_INSECURE,
         )
 
     assert not (env_root / "environment").exists()
@@ -397,6 +403,7 @@ def test_install_location(
             manager_name=fast_manager_case.NAME,
             manager_command=fast_manager_case.command(),
             confirm=confirm,
+            allow_insecure=ALLOW_INSECURE,
             native_dirs=native_dirs,
         )
 
@@ -415,6 +422,7 @@ def test_clean_native_dirs(fast_manager_case, tmp_path, monkeypatch):
         manager_name=fast_manager_case.NAME,
         manager_command=fast_manager_case.command(),
         native_dirs=True,
+        allow_insecure=ALLOW_INSECURE,
     )
     requirements = _requirements(fast_manager_case, native=False)
     environment = install_requirements(requirements, **arguments)

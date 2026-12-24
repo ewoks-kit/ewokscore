@@ -2,8 +2,9 @@
 
 import json
 from pathlib import Path
+from typing import Any
+from typing import Dict
 from typing import List
-from typing import Mapping
 from typing import Optional
 
 from . import _process
@@ -31,11 +32,7 @@ def environment_directories(command: Command) -> List[Path]:
     :raises RuntimeError: directories unknown
     """
     # 'conda config --show envs_dirs' is not supported by mamba
-    output = _process.check_output(*command, "info", "--json")
-    try:
-        info = json.loads(output)
-    except ValueError as ex:
-        raise RuntimeError("Invalid output of 'conda info'") from ex
+    info = _info(command)
     # 'envs_dirs' for conda, 'envs directories' for mamba and micromamba
     directories = info.get("envs_dirs") or info.get("envs directories")
     if not directories:
@@ -51,12 +48,7 @@ def export_environment(command: Command, prefix: str) -> str:
     return _process.check_output(*command, "env", "export", "--prefix", prefix)
 
 
-def update_environment(
-    command: Command,
-    prefix: Path,
-    filename: Path,
-    extra_env: Mapping[str, Optional[str]],
-) -> None:
+def update_environment(command: Command, prefix: Path, filename: Path) -> None:
     """Install the packages of an `environment.yml` file.
 
     :raises RuntimeError: command failed
@@ -70,5 +62,48 @@ def update_environment(
         prefix,
         "--file",
         filename,
-        extra_env=extra_env,
     )
+
+
+def run_command(command: Command, prefix: Path) -> Command:
+    """Command that runs another command in the activated environment."""
+    return (*command, "run", "--prefix", str(prefix))
+
+
+def python_executable(command: Command) -> Optional[str]:
+    """Python interpreter that runs conda. Returns None when it is not a python
+    program: only conda and mamba 1 are.
+
+    :raises RuntimeError: command failed
+    """
+    return _info(command).get("sys.executable")
+
+
+def conda_ssl_verify(command: Command) -> str:
+    """Value of `ssl_verify` in the configuration of conda or mamba 1.
+
+    :raises RuntimeError: command failed
+    """
+    return _ssl_verify(
+        _process.check_output(*command, "config", "--show", "ssl_verify")
+    )
+
+
+def mamba_ssl_verify(command: Command) -> str:
+    """Value of `ssl_verify` in the configuration of mamba or micromamba.
+
+    :raises RuntimeError: command failed
+    """
+    return _ssl_verify(_process.check_output(*command, "config", "list", "ssl_verify"))
+
+
+def _ssl_verify(output: str) -> str:
+    return output.partition("ssl_verify:")[2].strip()
+
+
+def _info(command: Command) -> Dict[str, Any]:
+    output = _process.check_output(*command, "info", "--json")
+    try:
+        return json.loads(output)
+    except ValueError as ex:
+        raise RuntimeError("Invalid output of 'conda info'") from ex

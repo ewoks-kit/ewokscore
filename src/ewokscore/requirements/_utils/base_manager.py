@@ -18,6 +18,7 @@ from pydantic import Field
 from pydantic import model_serializer
 
 from ..environment import Environment
+from . import advisories
 from .metadata import models
 from .metadata.from_python import current_requirements
 
@@ -146,6 +147,7 @@ class BaseManager:
         if not command:
             raise ValueError(f"{type(self).__name__} needs an associated shell command")
         self._cmd_args = command
+        self.allow_insecure: bool = False
 
     def __repr__(self):
         return f"{type(self).__name__}({', '.join(self._cmd_args)})"
@@ -154,6 +156,41 @@ class BaseManager:
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
         pass
+
+    def check_security(self) -> None:
+        """
+        :raises InsecureInstallerError: the package manager has a known security
+                                        problem, unless `allow_insecure`
+        """
+        version = self.version()
+        advisory = version and advisories.find_advisory(self.NAME, version)
+        if advisory:
+            advice = f"Upgrade it to {advisory.fixed_version} or newer."
+            advisories.refuse_version(advisory, version, advice, self.allow_insecure)
+
+        try:
+            filename = self._certificate_file()
+        except (RuntimeError, ValueError) as ex:
+            logger.warning(
+                "Cannot check whether %s trusts compromised certificates. %s",
+                self.NAME,
+                ex,
+            )
+            return
+        if filename:
+            advisories.check_certificates(self.NAME, filename, self.allow_insecure)
+
+    def pip_python_version(
+        self, requirements: BaseRequirements, native: bool, python_version: str
+    ) -> Optional[str]:
+        """Python version of a new environment when this package manager installs the
+        requirements with the pip of that environment. Returns None when it does not
+        use that pip.
+
+        :param native: the files of the requirements are installed.
+        :param python_version: requested python version, empty when not specified.
+        """
+        return None
 
     @abstractmethod
     def is_active(self) -> bool:
@@ -360,6 +397,15 @@ class BaseManager:
     def _owns(self, environment: Environment) -> bool:
         """The environment has the layout this package manager creates."""
         return environment.python == self.environment(environment.location).python
+
+    def _certificate_file(self) -> Optional[Path]:
+        """File with the certificates that this package manager trusts. Returns None
+        when the certificates are part of the package manager, so that its version is
+        sufficient.
+
+        :raises RuntimeError: not found
+        """
+        return None
 
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str

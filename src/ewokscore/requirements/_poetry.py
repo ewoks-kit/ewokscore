@@ -19,6 +19,7 @@ from typing import Union
 from pydantic import Field
 
 from ._commands import poetry
+from ._utils import certificates
 from ._utils import requirements_txt
 from ._utils import toml_dependencies
 from ._utils.base_manager import BaseManager
@@ -117,6 +118,18 @@ class PoetryManager(BaseManager):
         :raises RuntimeError: creation failed
         """
         return self._create_environment(location, python_version, in_project=False)
+
+    def _certificate_file(self) -> Path:
+        # Poetry prints its python interpreter only for a project
+        project = {poetry.PYPROJECT_FILENAME: _pyproject([], "")}
+        with temporary_files(project) as directory:
+            python = poetry.python_executable(self._cmd_args, directory)
+        if python is None:
+            raise RuntimeError(
+                "Upgrade poetry to 2.3 or newer: this version does not report its python "
+                "interpreter."
+            )
+        return certificates.requests_file(python)
 
     def _create_environment(
         self, location: Path, python_version: Optional[str], in_project: bool

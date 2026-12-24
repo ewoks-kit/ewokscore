@@ -7,6 +7,7 @@ import pytest
 
 from ...requirements._conda import CondaManager
 from ...requirements._conda import _environment_yml
+from ...requirements._conda import _split_pip_section
 from ...requirements._utils.conda_channel import python_specifier
 from .utils import PYTHON_VERSION
 from .utils import REQUIREMENTS
@@ -35,6 +36,15 @@ def test_environment_file_without_requirements():
   - pip
 """
     )
+
+
+def test_split_pip_section():
+    environment_yml = _environment_yml(["six==1.17.0"], "")
+
+    without_pip_section, pip_requirements = _split_pip_section(environment_yml)
+
+    assert without_pip_section == _environment_yml([], "").replace("  - ", "- ")
+    assert pip_requirements == ["six==1.17.0"]
 
 
 def test_default_command():

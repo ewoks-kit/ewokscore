@@ -12,12 +12,14 @@ from typing import Optional
 from typing import Sequence
 from typing import Tuple
 
+import yaml
 from pydantic import Field
 
 from ._commands import conda
+from ._utils import certificates
 from ._utils import conda_channel
-from ._utils import pip_config
 from ._utils import requirements_txt
+from ._utils import secure_pip
 from ._utils.base_manager import BaseManager
 from ._utils.base_manager import BaseManagerInfo
 from ._utils.base_manager import BaseRequirements
@@ -67,6 +69,19 @@ class CondaManager(BaseManager):
         """Returns None when this manager is not available."""
         return conda.version(self._cmd_args)
 
+    def pip_python_version(
+        self, requirements: BaseRequirements, native: bool, python_version: str
+    ) -> Optional[str]:
+        if native:
+            environment_yml = requirements.manager.files[_ENVIRONMENT_FILENAME]
+            _, pip_requirements = _split_pip_section(environment_yml)
+            if not pip_requirements:
+                return None
+        if python_version.isdigit():
+            # Only the major version: conda installs the newest python
+            return None
+        return python_version or platform.python_version()
+
     def is_active(self) -> bool:
         """Manager is explicitly active."""
         return "CONDA_PREFIX" in os.environ or _is_conda_environment(Path(sys.prefix))
@@ -98,6 +113,22 @@ class CondaManager(BaseManager):
             logger.warning("Cannot determine where conda creates environments (%s)", ex)
             return super().environments_root()
 
+    def _certificate_file(self) -> Path:
+        python = conda.python_executable(self._cmd_args)
+        if python:
+            ssl_verify = conda.conda_ssl_verify(self._cmd_args)
+            return certificates.requests_file(python, ssl_verify)
+
+        # Not a file by default: mamba does not report which file it uses
+        filename = Path(conda.mamba_ssl_verify(self._cmd_args))
+        if not filename.is_file():
+            raise RuntimeError(
+                "mamba does not report its certificate file. Upgrade 'ca-certificates' and "
+                "the certificates of the operating system. To enable this check, set "
+                "'ssl_verify' in the mamba configuration to a certificate file."
+            )
+        return filename
+
     def _gather_files(
         self, distributions: List[models.Distribution], python_version: str
     ) -> Dict[str, str]:
@@ -121,19 +152,21 @@ class CondaManager(BaseManager):
     def _install_files(
         self, files: Mapping[str, str], environment: Environment
     ) -> None:
-        # pip installs the `pip` section of the environment file in the environment
-        try:
-            pip_env = pip_config.install_env(environment.python)
-        except RuntimeError:
-            # No pip yet: the environment file installs it
-            pip_env = {"PIP_USER": "0"}
-        with temporary_files(files) as directory:
+        # The conda dependencies can change the version of pip, so it is checked
+        # after their installation
+        environment_yml, pip_requirements = _split_pip_section(
+            files[_ENVIRONMENT_FILENAME]
+        )
+
+        with temporary_files({_ENVIRONMENT_FILENAME: environment_yml}) as directory:
             conda.update_environment(
                 self._cmd_args,
                 environment.location,
                 directory / _ENVIRONMENT_FILENAME,
-                extra_env=pip_env,
             )
+
+        if pip_requirements:
+            self._pip_install(pip_requirements, environment)
 
     def _add_distributions(
         self,
@@ -141,16 +174,22 @@ class CondaManager(BaseManager):
         environment: Environment,
         specifiers: Sequence[str],
     ) -> None:
-        # The environment file pins all versions so they cannot change
+        # All versions are pinned so they cannot change
         pinned = requirements_txt.manifest_requirements(
             requirements.python.distributions
         )
-        files = {
-            _ENVIRONMENT_FILENAME: _environment_yml(
-                [*pinned, *specifiers], requirements.python.version
-            )
-        }
-        self._install_files(files, environment)
+        self._pip_install([*pinned, *specifiers], environment)
+
+    def _pip_install(
+        self, requirements: Sequence[str], environment: Environment
+    ) -> None:
+        secure_pip.install(
+            environment,
+            requirements,
+            "--upgrade",
+            launcher=conda.run_command(self._cmd_args, environment.prefix),
+            allow_insecure=self.allow_insecure,
+        )
 
 
 def _environment_yml(requirements: Sequence[str], python_version: str) -> str:
@@ -168,6 +207,21 @@ def _environment_yml(requirements: Sequence[str], python_version: str) -> str:
         dependencies += "".join(f"    - {req}\n" for req in requirements)
     return f"""dependencies:
 {dependencies}"""
+
+
+def _split_pip_section(environment_yml: str) -> Tuple[str, List[str]]:
+    """The environment file without its `pip` section, and the requirements of that
+    section."""
+    content = yaml.safe_load(environment_yml)
+    dependencies = []
+    pip_requirements = []
+    for dependency in content["dependencies"]:
+        if isinstance(dependency, dict):
+            pip_requirements += dependency["pip"]
+        else:
+            dependencies.append(dependency)
+    content["dependencies"] = dependencies
+    return yaml.safe_dump(content, sort_keys=False), pip_requirements
 
 
 def _detect_implementation() -> Tuple[str, ...]:

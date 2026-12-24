@@ -1,6 +1,7 @@
 """Commands of poetry."""
 
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Dict
@@ -20,6 +21,22 @@ def version(command: Command) -> Optional[str]:
     return _process.command_version(
         *command, "--version", extra_env=python_env(sys.executable)
     )
+
+
+def python_executable(command: Command, project: Path) -> Optional[str]:
+    """Python interpreter that runs poetry. Returns None when this version of poetry
+    does not report it.
+
+    :param project: directory of any poetry project.
+    :raises RuntimeError: command failed
+    """
+    output = _process.check_output(*command, "-C", project, "debug", "info")
+    # The next sections are about the environment of the project
+    poetry_section = output.partition("Virtualenv")[0]
+    match = re.search(r"^Executable:\s*(.+?)\s*$", poetry_section, re.MULTILINE)
+    if not match:
+        return None
+    return match.group(1)
 
 
 def create_environment(
