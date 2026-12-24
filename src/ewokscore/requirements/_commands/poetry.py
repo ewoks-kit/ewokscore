@@ -91,6 +91,25 @@ def add(
     )
 
 
+def environment_prefix(
+    command: Command, project: Path, extra_env: Mapping[str, Optional[str]]
+) -> Optional[Path]:
+    """Environment in which poetry installs the project. Returns None when poetry
+    would create a new one.
+
+    :param extra_env: see `python_env`.
+    """
+    try:
+        prefix = _process.check_output(
+            *command, "-C", project, "env", "info", "--path", extra_env=extra_env
+        ).strip()
+    except RuntimeError:
+        return None
+    if not prefix:
+        return None
+    return Path(prefix)
+
+
 def project_python(command: Command, location: Union[str, Path]) -> Optional[Path]:
     """Python interpreter of the environment that poetry created for this project.
 
@@ -140,10 +159,15 @@ def python_env(
     }
 
     if in_place:
-        # Poetry finds the current environment through `VIRTUAL_ENV` (venv) or
-        # `CONDA_PREFIX` (conda), which stays set.
+        # Poetry has no option to install in a given environment. It installs in
+        # an activated virtual environment, so present the current python
+        # environment as one, also when it is not a virtual environment.
         env["VIRTUAL_ENV"] = sys.prefix
-        env["POETRY_VIRTUALENVS_CREATE"] = "false"
+        # Poetry ignores `VIRTUAL_ENV` when the conda environment "base" is activated
+        env["CONDA_DEFAULT_ENV"] = None
+        # With "false", poetry installs in its own base python when it ignores
+        # `VIRTUAL_ENV`
+        env["POETRY_VIRTUALENVS_CREATE"] = "true"
         return env
 
     # `VIRTUAL_ENV` and `CONDA_PREFIX` are the environment of the current python
