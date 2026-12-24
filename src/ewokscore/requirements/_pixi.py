@@ -1,10 +1,7 @@
 import json
 import logging
 import os
-import re
 import sys
-import tempfile
-from functools import lru_cache
 from pathlib import Path
 from typing import Dict
 from typing import List
@@ -12,14 +9,13 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
-from typing import Tuple
 from typing import Union
 
 from packaging.requirements import Requirement
 from pydantic import Field
 
+from ._commands import pixi
 from ._utils import conda_channel
-from ._utils import process
 from ._utils import requirements_txt
 from ._utils import toml_dependencies
 from ._utils.base_manager import BaseManager
@@ -82,35 +78,9 @@ class PixiManager(BaseManager):
             command = ("pixi",)
         super().__init__(*command)
 
-    def _check_output(
-        self,
-        *arguments: Union[str, Path],
-        extra_env: Optional[Mapping[str, Optional[str]]] = None,
-    ) -> str:
-        return super()._check_output(
-            *arguments, extra_env=_with_cache_dir(self._cmd_args, extra_env)
-        )
-
-    def _check_call(
-        self,
-        *arguments: Union[str, Path],
-        extra_env: Optional[Mapping[str, Optional[str]]] = None,
-    ) -> None:
-        super()._check_call(
-            *arguments, extra_env=_with_cache_dir(self._cmd_args, extra_env)
-        )
-
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
-        try:
-            output = self._check_output("--version")
-        except RuntimeError:
-            return None
-        # For example "pixi 0.63.2"
-        match = re.search(r"(\d+\.\d+(?:\.\d+)*)", output)
-        if not match:
-            return None
-        return match.group(1)
+        return pixi.version(self._cmd_args)
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
@@ -172,7 +142,7 @@ class PixiManager(BaseManager):
         files = {_MANIFEST_FILENAME: self._manifest(requirements, python_version)}
 
         with temporary_files(files) as directory:
-            self._check_call("lock", "--manifest-path", directory / _MANIFEST_FILENAME)
+            pixi.lock(self._cmd_args, directory / _MANIFEST_FILENAME)
             lock = read_files(directory, _LOCK_FILENAME)
 
         return {**files, **lock}
@@ -181,7 +151,7 @@ class PixiManager(BaseManager):
         self, files: Mapping[str, str], environment: Environment
     ) -> None:
         write_files(environment.location, files)
-        self._install_workspace(environment.location, environment.prefix.name)
+        pixi.install(self._cmd_args, environment.location, environment.prefix.name)
 
     def _add_distributions(
         self,
@@ -190,15 +160,8 @@ class PixiManager(BaseManager):
         specifiers: Sequence[str],
     ) -> None:
         # Versions can change when the workspace does not pin them
-        self._check_call(
-            "add",
-            "--pypi",
-            *specifiers,
-            "--manifest-path",
-            environment.location,
-            "--no-install",
-        )
-        self._install_workspace(environment.location, environment.prefix.name)
+        pixi.add_pypi(self._cmd_args, environment.location, *specifiers)
+        pixi.install(self._cmd_args, environment.location, environment.prefix.name)
         for specifier in specifiers:
             name = Requirement(specifier).name
             if not environment.distribution_version(name):
@@ -206,9 +169,6 @@ class PixiManager(BaseManager):
                     f"{name} was not installed in the pixi environment "
                     f"'{environment.prefix.name}': add it to one of its features"
                 )
-
-    def _install_workspace(self, location: Path, name: str) -> None:
-        self._check_call("install", "--manifest-path", location, "--environment", name)
 
     def _manifest(self, requirements: Sequence[str], python_version: str) -> str:
         """Content of a `pixi.toml` file with python distributions as pypi
@@ -221,7 +181,7 @@ class PixiManager(BaseManager):
         return f"""[workspace]
 name = {json.dumps(_WORKSPACE_NAME)}
 channels = {json.dumps(self._channels())}
-platforms = [{json.dumps(self._platform())}]
+platforms = [{json.dumps(pixi.platform(self._cmd_args))}]
 
 [dependencies]
 python = {json.dumps(python)}
@@ -232,22 +192,10 @@ python = {json.dumps(python)}
     def _channels(self) -> List[str]:
         """Channels that `pixi init` puts in a new workspace."""
         try:
-            output = self._check_output("config", "list", "default-channels", "--json")
-            return json.loads(output)["default-channels"]
-        except (RuntimeError, ValueError, KeyError):
+            return pixi.default_channels(self._cmd_args)
+        except RuntimeError:
             # Default of pixi when its configuration has no channels
             return ["conda-forge"]
-
-    def _platform(self) -> str:
-        """Platform of the current environment, for example `linux-64`.
-
-        :raises RuntimeError: platform unknown
-        """
-        output = self._check_output("info", "--json")
-        try:
-            return json.loads(output)["platform"]
-        except (ValueError, KeyError):
-            raise RuntimeError("Cannot determine the pixi platform") from None
 
 
 def _workspace_environment(location: Union[str, Path], name: str) -> Environment:
@@ -269,25 +217,3 @@ def _is_workspace_environment(prefix: Path) -> bool:
     """Environment is managed by a pixi workspace."""
     parts = prefix.parts
     return len(parts) > 2 and parts[-3] == ".pixi" and parts[-2] == "envs"
-
-
-def _with_cache_dir(
-    command: Tuple[str, ...], extra_env: Optional[Mapping[str, Optional[str]]]
-) -> Dict[str, Optional[str]]:
-    env = dict(extra_env) if extra_env else dict()
-    if not _has_cache_dir(command):
-        env.setdefault(
-            "PIXI_CACHE_DIR", str(Path(tempfile.gettempdir()) / "pixi-cache")
-        )
-    return env
-
-
-@lru_cache
-def _has_cache_dir(command: Tuple[str, ...]) -> bool:
-    """Pixi can determine its cache directory. It fails, for example, on a Windows
-    service account without `LOCALAPPDATA`."""
-    try:
-        output = process.check_output(*command, "info", "--json")
-        return bool(json.loads(output).get("cache_dir"))
-    except (RuntimeError, ValueError):
-        return False

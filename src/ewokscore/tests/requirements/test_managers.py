@@ -10,9 +10,9 @@ from ...requirements import _clear_caches
 from ...requirements import add_requirements
 from ...requirements import generate_requirements
 from ...requirements import install_requirements
+from ...requirements._commands import interpreter
 from ...requirements._utils import base_manager
 from ...requirements._utils import detect
-from ...requirements._utils import process
 from ...requirements._utils._supported import get_supported_managers
 from ...requirements._utils.detect import get_in_place_installer
 from ...requirements._utils.detect import get_manager
@@ -296,10 +296,8 @@ def test_install_with_pip_location_config(
         manager_command=manager_case.command(),
     )
 
-    module = process.check_output(
-        environment.python, "-c", "import six; print(six.__file__)"
-    )
-    assert environment.prefix in Path(module.strip()).parents
+    module = interpreter.run_code(environment.python, "import six; print(six.__file__)")
+    assert environment.prefix in Path(module).parents
 
 
 @pytest.mark.parametrize("other_python", [False, True])

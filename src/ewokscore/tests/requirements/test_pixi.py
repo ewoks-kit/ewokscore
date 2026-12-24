@@ -5,9 +5,9 @@ import sys
 
 import pytest
 
+from ...requirements._commands import pixi
 from ...requirements._pixi import PixiManager
 from ...requirements._pixi import PixiRequirements
-from ...requirements._pixi import _with_cache_dir
 from ...requirements._utils.conda_channel import python_specifier
 from ...requirements._utils.files import write_files
 from .utils import DISTRIBUTIONS
@@ -144,9 +144,21 @@ def test_version_not_available():
 
 
 @pytest.mark.parametrize("command", ["pixi", "pixi-does-not-exist"])
-def test_cache_dir_fallback(command):
+def test_cache_dir_fallback(command, monkeypatch, tmp_path):
     """Pixi gets a temporary cache directory only when it cannot determine one."""
     if command == "pixi" and PixiManager().version() is None:
         pytest.skip("pixi is not installed")
-    fallback = "PIXI_CACHE_DIR" in _with_cache_dir((command,), None)
-    assert fallback == (command == "pixi-does-not-exist")
+    monkeypatch.delenv("PIXI_CACHE_DIR", raising=False)
+    # Runs pixi, except that the version shows whether pixi gets a cache directory
+    script = tmp_path / "pixi.py"
+    script.write_text(
+        "import os, subprocess, sys\n"
+        "if sys.argv[-1] == '--version':\n"
+        "    print('1.0' if 'PIXI_CACHE_DIR' in os.environ else '0.0')\n"
+        "else:\n"
+        "    sys.exit(subprocess.call(sys.argv[1:]))\n"
+    )
+
+    version = pixi.version((sys.executable, str(script), command))
+
+    assert version == ("1.0" if command == "pixi-does-not-exist" else "0.0")

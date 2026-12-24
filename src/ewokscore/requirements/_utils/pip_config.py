@@ -5,7 +5,7 @@ from typing import Dict
 from typing import Optional
 from typing import Union
 
-from . import process
+from .._commands import pip
 
 _LOCATION_OPTIONS = ("target", "prefix", "root", "user")
 
@@ -17,7 +17,7 @@ def install_env(python: Union[str, Path]) -> Dict[str, Optional[str]]:
 
     :raises RuntimeError: the pip configuration cannot be read
     """
-    output = process.check_output(python, "-m", "pip", "config", "list")
+    output = pip.list_config(python)
     options = {}
     # Values of the "install" section override values of the "global" section
     for section in ("global", "install"):

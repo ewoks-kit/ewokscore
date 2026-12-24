@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import sys
 from pathlib import Path
 from typing import Dict
@@ -9,10 +8,10 @@ from typing import Literal
 from typing import Mapping
 from typing import Optional
 from typing import Sequence
-from typing import Union
 
 from pydantic import Field
 
+from ._commands import uv
 from ._utils import requirements_txt
 from ._utils.base_manager import BaseManager
 from ._utils.base_manager import BaseManagerInfo
@@ -68,15 +67,7 @@ class UvManager(BaseManager):
 
     def version(self) -> Optional[str]:
         """Returns None when this manager is not available."""
-        try:
-            output = self._check_output("--version")
-        except RuntimeError:
-            return None
-        # For example "uv 0.12.1 (x86_64-unknown-linux-gnu)"
-        match = re.search(r"(\d+\.\d+(?:\.\d+)*)", output)
-        if not match:
-            return None
-        return match.group(1)
+        return uv.version(self._cmd_args)
 
     def is_active(self) -> bool:
         """Manager is explicitly active."""
@@ -103,7 +94,7 @@ class UvManager(BaseManager):
         environment = self.environment(location)
         # Without a python request, uv selects one of its own interpreters
         python = python_version or sys.executable
-        self._check_call("venv", "--python", python, environment.prefix)
+        uv.create_venv(self._cmd_args, environment.prefix, python)
         return environment
 
     def _gather_files(
@@ -128,7 +119,7 @@ class UvManager(BaseManager):
         files = {_PYPROJECT_FILENAME: pyproject}
 
         with temporary_files(files) as directory:
-            self._check_call("lock", "--project", directory)
+            uv.lock(self._cmd_args, directory)
             lock = read_files(directory, _LOCK_FILENAME)
 
         return {**files, **lock}
@@ -138,24 +129,15 @@ class UvManager(BaseManager):
     ) -> None:
         if self._owns(environment):
             write_files(environment.location, _workspace_root(files))
-            self._sync(environment.location)
+            uv.sync(self._cmd_args, environment.location)
             return
 
         # An environment that is not a uv project can only be filled through the
         # pip-compatible interface of uv: `uv sync` always targets '<project>/.venv'
         with temporary_files(files) as directory:
             filename = directory / requirements_txt.REQUIREMENTS_FILENAME
-            self._check_call(
-                "export",
-                "--frozen",
-                "--no-hashes",
-                "--quiet",
-                "--project",
-                directory,
-                "--output-file",
-                filename,
-            )
-            self._pip_install(environment, "-r", filename)
+            uv.export_requirements(self._cmd_args, directory, filename)
+            uv.pip_install(self._cmd_args, environment.python, "-r", filename)
 
     def _add_distributions(
         self,
@@ -165,39 +147,23 @@ class UvManager(BaseManager):
     ) -> None:
         if self._owns(environment):
             # Versions can change when the project does not pin them
-            self._check_call("add", "--project", environment.location, *specifiers)
+            uv.add(self._cmd_args, environment.location, *specifiers)
             return
 
         constraints = requirements_txt.version_constraints(
             requirements.python.distributions
         )
         if not constraints:
-            self._pip_install(environment, *specifiers)
+            uv.pip_install(self._cmd_args, environment.python, *specifiers)
             return
         with temporary_files({_CONSTRAINTS_FILENAME: "\n".join(constraints)}) as tmpdir:
-            self._pip_install(
-                environment,
+            uv.pip_install(
+                self._cmd_args,
+                environment.python,
                 *specifiers,
                 "--constraint",
                 tmpdir / _CONSTRAINTS_FILENAME,
             )
-
-    def _sync(self, location: Path) -> None:
-        self._check_call(
-            "sync", "--frozen", "--no-install-project", "--project", location
-        )
-
-    def _pip_install(
-        self, environment: Environment, *arguments: Union[str, Path]
-    ) -> None:
-        self._check_call(
-            "pip",
-            "install",
-            "--no-cache",
-            "--python",
-            environment.python,
-            *arguments,
-        )
 
 
 def _pyproject(requirements: Sequence[str], python_version: str) -> str:
