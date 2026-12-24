@@ -302,10 +302,12 @@ class BaseManager:
         # requirements, for example when the package manager cannot provide it.
         if environment.exists():
             _python_version = environment.python_version()
-        elif requirements.python.version:
-            _python_version: str = requirements.python.version
-        elif not python_version:
-            _python_version = platform.python_version()
+        else:
+            _python_version = (
+                requirements.python.version
+                or python_version
+                or platform.python_version()
+            )
         try:
             files = self._files_from_distributions(
                 requirements.python.distributions, _python_version
