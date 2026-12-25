@@ -62,6 +62,8 @@ def update_environment(command: Command, prefix: Path, filename: Path) -> None:
         prefix,
         "--file",
         filename,
+        # `conda env update` has no `--yes` option and never asks
+        extra_env={"MAMBA_ALWAYS_YES": "true"},
     )
 
 
