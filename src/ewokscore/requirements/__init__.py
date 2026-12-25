@@ -16,7 +16,9 @@ from typing import Union
 from ..graph import TaskGraph
 from ..hashing import uhash
 from ._utils import parse
+from ._utils import secure_pip
 from ._utils._supported import get_supported_managers
+from ._utils.advisories import InsecureInstallerError
 from ._utils.base_manager import BaseRequirements
 from ._utils.detect import _manager_distribution_count
 from ._utils.detect import get_in_place_installer
@@ -154,6 +156,7 @@ def install_requirements(
     clean: bool = False,
     confirm: Optional[Callable[[str], None]] = None,
     native_dirs: bool = False,
+    allow_insecure: bool = False,
 ) -> Environment:
     """Install workflow requirements in a workflow environment, or in the current
     python environment.
@@ -185,9 +188,12 @@ def install_requirements(
     :param native_dirs: let the package manager decide where the location and the
                         prefix of the environment are, instead of
                         `~/.ewoks/envs`. Ignored when `env_root` is given.
+    :param allow_insecure: only warn when the installation needs a package manager
+                           with a known security problem.
     :raises ValueError: no environment name, the package manager cannot install in
                         the current environment or the environment to remove is not
                         a python environment
+    :raises InsecureInstallerError: the package manager has a known security problem
     :raises RuntimeError: environment creation or installation failed
     """
     if env_name is None:
@@ -236,8 +242,20 @@ def install_requirements(
         else:
             destination = f"a new workflow environment in '{location}'"
 
+    manager.allow_insecure = allow_insecure
+    manager.check_security()
+
     # The environment is created after the confirmation of the first installation
     native = manager.is_native(requirements, environment)
+    create = location is not None and (remove or not environment.exists())
+    if create and not allow_insecure:
+        # Before an existing environment is removed
+        pip_python_version = manager.pip_python_version(
+            requirements, native, python_version or ""
+        )
+        if pip_python_version:
+            secure_pip.check_python_version(pip_python_version)
+
     if native:
         _confirm(
             confirm,
@@ -273,7 +291,7 @@ def install_requirements(
                 )
             for path in paths:
                 shutil.rmtree(path)
-        if remove or not environment.exists():
+        if create:
             if native_dirs:
                 environment = manager.create_native_environment(
                     location, python_version
@@ -289,6 +307,8 @@ def install_requirements(
             manager.install_files(requirements, files_environment)
             environment = files_environment
             installed = True
+        except InsecureInstallerError:
+            raise
         except Exception:
             logger.exception(
                 "Continue with the installed python distributions after failure to "

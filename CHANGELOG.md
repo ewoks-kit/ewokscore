@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `Sqlite3EwoksEventHandler`: add `wal` argument.
+- `install_requirements`: raise an exception when the package manager has a known security problem. Add `allow_insecure` argument to only warn.
 - `ewokscore.graph.serialize.locate_workflow`: resolve a relative workflow file path against `root_dir` or the `root_module` package directory.
 
 ### Changed
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `install_requirements`: upgrade a pip that trusts compromised certificates before it installs in a workflow environment.
 - Conditional links accept values that are not hashable.
 - `end_nodes`: a node is no longer an end node when its outgoing links test the same output for both `True` and `False`.
 - The label of a node with the integer id `12` is `12`, not `1:2`.
